@@ -80,7 +80,8 @@ if the user explicitly requests one.
 **Given** the audience language is `fr-FR`
 **When** the agent writes a UI string with a price, a date or punctuation
 **Then** it follows French conventions (typography, number and date
-formats), using `Intl` in code rather than hard-coded formats.
+formats), using `Intl` (or the platform equivalent) in code rather than
+hard-coded formats.
 
 ## 4. Functional Requirements
 
@@ -104,6 +105,7 @@ formats), using `Intl` in code rather than hard-coded formats.
   session, in a single question. A proposed conversation language MUST be
   confirmed by the user before it is applied. (US2)
 - **FR-008**: Every language MUST be expressed as a BCP 47 language tag.
+  (US1; Constitution, Principle II)
 - **FR-009**: Role assignments MUST stay the same for the whole session
   unless the user explicitly changes them. (US1, US3)
 - **FR-010**: Translated copies of developer-facing artifacts MUST NOT be
