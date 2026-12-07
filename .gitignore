@@ -1,0 +1,27 @@
+# --- Secrets & environment variables ---
+# Never commit real secrets; only the template is shared.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Claude Code personal settings ---
+# settings.local.json holds machine/user-specific settings.
+.claude/settings.local.json
+
+# --- Node.js ---
+node_modules/
+npm-debug.log*
+
+# --- Logs ---
+*.log
+
+# --- Operating system files ---
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Editors / IDEs ---
+.vscode/
+.idea/
