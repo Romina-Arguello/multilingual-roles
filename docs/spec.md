@@ -22,7 +22,29 @@ and keeps that assignment consistent for the whole session.
 
 ## 2. Terminology
 
-_To be written._
+## 2. Terminology
+
+- **User**: the person who talks with the agent while the skill is active
+  (typically a developer).
+- **End user**: the person who uses the product being built. The end user
+  never talks with the agent.
+- **Artifact**: any piece of output the agent produces: a chat message,
+  a file, a UI string, an identifier, a code comment, a commit message.
+- **Primary reader**: the person an artifact is mainly written for,
+  either the user, a developer, or the end user.
+- **Language role**: one of the three roles below. Every artifact belongs
+  to exactly one role.
+  - **Conversation language**: the language of messages exchanged between
+    the agent and the user.
+  - **Audience language**: the language of artifacts whose primary reader
+    is the end user.
+  - **Code language**: the language of artifacts whose primary reader is
+    a developer.
+- **Language tag**: a BCP 47 identifier for a language, optionally with a
+  region (e.g. `es`, `fr-FR`, `en`).
+- **Locale conventions**: the rules of a language and region beyond
+  vocabulary: typography, number and date formats, and domain terminology
+  (see Constitution, Principle VIII).
 
 ## 3. User Scenarios
 
