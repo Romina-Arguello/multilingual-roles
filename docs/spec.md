@@ -46,7 +46,41 @@ and keeps that assignment consistent for the whole session.
 
 ## 3. User Scenarios
 
-_To be written._
+### US1 — Three roles in one task (P1)
+
+**Given** the conversation language is `es`, the audience language is
+`fr-FR` and the code language is `en`
+**When** the user asks, in Spanish, for a "save" button
+**Then** the agent replies in Spanish, the visible label is "Enregistrer",
+the identifier is `saveButton`, and the commit message is in English.
+
+### US2 — Missing configuration (P1)
+
+**Given** no configuration file and no explicit instruction
+**When** the user starts a task that produces artifacts
+**Then** the agent asks once for the missing roles, except the code
+language, which defaults to `en`, and does not ask again in the session.
+
+### US3 — Override during the session (P2)
+
+**Given** a configuration file sets the audience language to `fr-FR`
+**When** the user says the audience is now Italian
+**Then** every following audience artifact is in `it`, because an explicit
+instruction takes precedence over the file.
+
+### US4 — Developer-facing documentation (P2)
+
+**Given** the audience language is `fr-FR` and the code language is `en`
+**When** the user asks for a README
+**Then** the README is in English, and a translated copy is produced only
+if the user explicitly requests one.
+
+### US5 — Locale conventions (P3)
+
+**Given** the audience language is `fr-FR`
+**When** the agent writes a UI string with a price, a date or punctuation
+**Then** it follows French conventions (typography, number and date
+formats), using `Intl` in code rather than hard-coded formats.
 
 ## 4. Functional Requirements
 
