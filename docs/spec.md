@@ -266,7 +266,25 @@ is recorded in the Revision History.
 
 ## 10. Out of Scope
 
-_To be written._
+The following are not part of this version:
+
+- **Translation engine**: the skill does not implement translation and does
+  not call an external translation API (see A-001).
+- **Multiple audience languages**: a product with several audience languages
+  (for example a bilingual site) is not supported; `audience` holds one tag.
+- **User-level configuration file**: the conversation language is not
+  stored between sessions.
+- **i18n setup**: the skill does not install i18n libraries, extract
+  hard-coded strings into translation files, or implement runtime locale
+  negotiation (for example `Accept-Language`).
+- **Unrequested rewriting**: the skill does not translate or rename existing
+  content or code on its own initiative (see EC-006).
+- **Programming languages**: "code language" means the natural language used
+  in code (identifiers, comments, commits), not the programming language.
+- **Certified translation**: the skill does not replace professional human
+  translation for legal, medical or other regulated content.
+- **Non-text artifacts**: text inside images, audio or video is not
+  handled.
 
 ## 11. Open Questions
 
