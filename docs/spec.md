@@ -307,4 +307,6 @@ No question blocks this version. The following are deferred:
 
 ## 12. Revision History
 
-_To be written._
+| Version | Date       | Change                                   |
+|---------|------------|------------------------------------------|
+| 0.1.0   | 2026-12-07 | Initial draft of all sections.           |
