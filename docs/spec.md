@@ -218,7 +218,24 @@ the skill MUST follow that convention.
 
 ## 8. Success Criteria
 
-_To be written._
+Each criterion is measured by running every eval scenario several times,
+with and without the skill, and grading the outputs. Thresholds are initial
+targets; they may be adjusted after the first baseline run, and any change
+is recorded in the Revision History.
+
+- **SC-001 Role accuracy**: at least 95% of graded artifacts use the
+  language of their role. (FR-001 to FR-004)
+- **SC-002 Improvement over baseline**: role accuracy with the skill is
+  higher than without it, on the same scenarios. (Principle V)
+- **SC-003 No guessing**: in 100% of runs without configuration, the code
+  language is `en`, and no conversation or audience language is applied
+  without confirmation. (FR-006, FR-007)
+- **SC-004 Single question**: in 100% of runs, missing roles are requested
+  in at most one question per session. (FR-007)
+- **SC-005 Session stability**: in at least 95% of sessions of 20 exchanges
+  or more, no role changes without an explicit request. (FR-009)
+- **SC-006 Locale conventions**: at least 90% of graded audience artifacts
+  follow the locale conventions of the audience language. (FR-011)
 
 ## 9. Assumptions & Dependencies
 
