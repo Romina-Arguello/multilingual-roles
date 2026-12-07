@@ -1,6 +1,4 @@
-# polyglot-skill
-
-> Working title — the final name will be chosen during the specification phase.
+# multilingual-roles
 
 An [Agent Skill](https://agentskills.io) that lets you configure **three independent language roles** when working with an AI coding assistant:
 
