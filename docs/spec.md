@@ -2,8 +2,8 @@
 
 | Field        | Value                                    |
 |--------------|------------------------------------------|
-| Status       | Draft                                    |
-| Version      | 0.1.0                                    |
+| Status       | Approved                                 |
+| Version      | 1.0.0                                    |
 | Date         | 2026-12-07                               |
 | Constitution | [v1.0.0](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
@@ -312,3 +312,4 @@ No question blocks this version. The following are deferred:
 | Version | Date       | Change                                   |
 |---------|------------|------------------------------------------|
 | 0.1.0   | 2026-12-07 | Initial draft of all sections.           |
+| 1.0.0   | 2026-12-07 | Approved after self-review (PR #1).      |
