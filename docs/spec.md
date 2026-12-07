@@ -144,7 +144,33 @@ covered in Edge Cases.
 
 ## 6. Configuration
 
-_To be written._
+Language roles are resolved as described in FR-005. This section defines
+the project configuration file.
+
+- **Location**: the root of the project repository.
+- **File name**: `.multilingual-roles.json`.
+- **Format**: a JSON object. All keys are optional.
+
+| Key        | Type   | Value               | If missing          |
+|------------|--------|---------------------|---------------------|
+| `audience` | string | BCP 47 language tag | Asked once (FR-007) |
+| `code`     | string | BCP 47 language tag | `en` (FR-006)       |
+
+Example:
+
+```json
+{
+  "audience": "fr-FR",
+  "code": "en"
+}
+```
+
+The conversation language is a personal preference, not a project
+setting, so it is not stored in this file. It comes from an explicit
+instruction or a confirmed proposal (FR-006, FR-007).
+
+The file contains no secrets and SHOULD be committed, so that every
+contributor shares the same project configuration.
 
 ## 7. Edge Cases
 
