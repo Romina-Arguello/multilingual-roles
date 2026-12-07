@@ -10,6 +10,28 @@ An [Agent Skill](https://agentskills.io) that lets you configure **three indepen
 | Audience | French | User-facing content (UI text, docs for end users) |
 | Code | English | Identifiers, code comments, commit messages |
 
+## The problem
+
+Many developers work across three languages at once:
+
+- the language they **think** in,
+- the language their **users and colleagues** read,
+- **English**, the convention for code.
+
+AI coding assistants handle this poorly. You keep repeating instructions like
+*"Reply in French even though I write in Spanish, but keep code and commits in English"*,
+and after a while the assistant drifts back to the language you type in.
+
+## Why I built it
+
+Spanish is my native language; I live and work in France as a web developer.
+I think and write much faster in Spanish, but my deliverables must be in French
+and my code in English. Translating every idea mentally, and re-explaining the
+language rules to the AI again and again, cost me time and focus.
+
+This skill aims to make those three roles explicit and persistent, so I can think
+in my own language while the output follows professional conventions.
+
 ## Status
 
 🚧 **Work in progress** — not usable yet.
