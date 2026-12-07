@@ -114,7 +114,33 @@ formats), using `Intl` in code rather than hard-coded formats.
 
 ## 5. Artifact Classification
 
-_To be written._
+Each artifact is classified by its primary reader (see FR-001). When an
+artifact contains parts written for different readers, each part is
+classified as a separate artifact.
+
+| Artifact                                                    | Primary reader | Language role |
+|-------------------------------------------------------------|----------------|---------------|
+| Chat replies, questions, plans                              | User           | Conversation  |
+| UI strings, labels, alt text, `aria-label`                  | End user       | Audience      |
+| Error messages shown in the UI, form validation messages, flash messages | End user | Audience |
+| Emails and notifications sent to end users                  | End user       | Audience      |
+| SEO metadata (`<title>`, meta description)                  | End user       | Audience      |
+| Back-office and admin UI of the product                     | End user       | Audience      |
+| End-user documentation, release notes                       | End user       | Audience      |
+| Translation values (e.g. `"Bienvenue"`)                     | End user       | Audience      |
+| Identifiers, translation keys, route names, hooks, meta keys | Developer      | Code          |
+| Database tables, columns and entity names                   | Developer      | Code          |
+| Code comments, docstrings                                   | Developer      | Code          |
+| Log messages                                                | Developer      | Code          |
+| Test names and descriptions                                 | Developer      | Code          |
+| Commit messages, pull request descriptions                  | Developer      | Code          |
+| README, CHANGELOG, API documentation                        | Developer      | Code          |
+
+People who manage the product through its back office (for example, a
+client who runs an online shop) are end users, not developers.
+
+Ambiguous cases (URL slugs, gettext source strings, fixture data) are
+covered in Edge Cases.
 
 ## 6. Configuration
 
