@@ -22,8 +22,6 @@ and keeps that assignment consistent for the whole session.
 
 ## 2. Terminology
 
-## 2. Terminology
-
 - **User**: the person who talks with the agent while the skill is active
   (typically a developer).
 - **End user**: the person who uses the product being built. The end user
