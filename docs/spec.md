@@ -239,7 +239,30 @@ is recorded in the Revision History.
 
 ## 9. Assumptions & Dependencies
 
-_To be written._
+### Assumptions
+
+- **A-001**: The underlying model provides multilingual generation; the
+  skill does not implement translation itself.
+  If false: the skill cannot meet SC-001 in that language (see EC-013).
+- **A-002**: The agent supports the Agent Skills standard and loads
+  `SKILL.md` and its referenced files.
+  If false: the skill is not activated on that agent (Principle IV).
+- **A-003**: The agent can read files at the project root.
+  If false: the configuration file is ignored, and missing roles are asked
+  (FR-005).
+- **A-004**: The agent can identify the language of a user message.
+  If false: no conversation language is proposed; it is asked (FR-006).
+- **A-005**: The agent keeps the session context until the session ends.
+  If false: roles may be asked again, which breaks FR-007.
+
+### Dependencies
+
+- **BCP 47** (RFC 5646, RFC 4647): language tags.
+- **JSON** (RFC 8259): configuration file format.
+- **Agent Skills specification** (agentskills.io) and the `skills-ref`
+  validator: skill format and validation.
+- **ECMAScript Internationalization API** (ECMA-402, `Intl`) or the
+  platform equivalent: locale-aware formatting in code.
 
 ## 10. Out of Scope
 
