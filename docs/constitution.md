@@ -1,4 +1,4 @@
-# polyglot-skill Constitution
+# multilingual-roles Constitution
 
 Non-negotiable principles of this project. Every specification, `SKILL.md`
 change and eval MUST comply with them.
@@ -147,4 +147,4 @@ professionalism by terminology, typography and formats they expect.
 - After each amendment, the specification and evals MUST be reviewed
   for compliance.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-07 | **Last amended**: 2026-12-07
+**Version**: 1.0.1 | **Ratified**: 2026-12-07 | **Last amended**: 2026-12-07
