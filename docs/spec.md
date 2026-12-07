@@ -288,7 +288,22 @@ The following are not part of this version:
 
 ## 11. Open Questions
 
-_To be written._
+No question blocks this version. The following are deferred:
+
+- **OQ-001 User-level configuration**: should a user-level file store the
+  conversation language between sessions?
+  Decide at: Stage 6, if evals show that the confirmation (FR-007) is a
+  burden.
+- **OQ-002 Multiple audience languages**: how should a product with several
+  audience languages be configured? Changing `audience` from a string to a
+  list would break existing files and require a major version.
+  Decide at: after the first public release, based on user feedback.
+- **OQ-003 Context compaction**: when the agent summarizes a long session,
+  should the skill restate the active roles so they are not lost (A-005)?
+  Decide at: Stage 6, based on SC-005 results.
+- **OQ-004 Configuration schema**: should the configuration file have a
+  JSON Schema, so that editors can validate it?
+  Decide at: Stage 5.
 
 ## 12. Revision History
 
