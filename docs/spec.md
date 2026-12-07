@@ -84,7 +84,33 @@ formats), using `Intl` in code rather than hard-coded formats.
 
 ## 4. Functional Requirements
 
-_To be written._
+- **FR-001**: The skill MUST assign every artifact to exactly one language
+  role, based on its primary reader. (US1)
+- **FR-002**: Messages to the user MUST be in the conversation language. (US1)
+- **FR-003**: Artifacts whose primary reader is the end user (UI strings,
+  user-facing messages, end-user documentation) MUST be in the audience
+  language. (US1)
+- **FR-004**: Artifacts whose primary reader is a developer (identifiers,
+  code comments, commit messages, developer documentation including the
+  README) MUST be in the code language. (US1, US4)
+- **FR-005**: The language of each role MUST be resolved in this order:
+  explicit instruction in the conversation, project configuration file,
+  question to the user, default value. (US2, US3)
+- **FR-006**: The code language MUST default to `en`. The conversation and
+  audience languages MUST NOT have a default value. The skill MAY propose
+  the language of the user's message as a candidate conversation language.
+  (US2)
+- **FR-007**: The skill MUST ask for all missing roles at most once per
+  session, in a single question. A proposed conversation language MUST be
+  confirmed by the user before it is applied. (US2)
+- **FR-008**: Every language MUST be expressed as a BCP 47 language tag.
+- **FR-009**: Role assignments MUST stay the same for the whole session
+  unless the user explicitly changes them. (US1, US3)
+- **FR-010**: Translated copies of developer-facing artifacts MUST NOT be
+  produced unless the user explicitly requests them. (US4)
+- **FR-011**: Audience artifacts SHOULD follow the locale conventions of the
+  audience language, and code SHOULD use `Intl` (or the platform
+  equivalent) instead of hard-coded formats. (US5)
 
 ## 5. Artifact Classification
 
