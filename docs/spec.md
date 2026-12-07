@@ -174,7 +174,47 @@ contributor shares the same project configuration.
 
 ## 7. Edge Cases
 
-_To be written._
+When the project already follows a convention for an ambiguous artifact,
+the skill MUST follow that convention.
+
+- **EC-001 Invalid language tag**: the configuration file contains a value
+  that is not a valid BCP 47 tag. The skill MUST NOT guess; it reports the
+  invalid value and asks for the role (FR-007).
+- **EC-002 Malformed configuration file**: the file is not valid JSON.
+  The skill reports the error and continues as if the file were absent.
+- **EC-003 Unknown key**: the file contains a key other than `audience` or
+  `code` (for example `conversation`). The skill ignores it and tells the
+  user why.
+- **EC-004 One-off request**: the user asks for a single artifact in another
+  language (for example one English UI string). The request applies to
+  that artifact only; the roles do not change (FR-009).
+- **EC-005 Mixed-language messages**: the user writes in another language
+  or mixes languages. The conversation language does not change unless the
+  user explicitly asks for it (FR-009).
+- **EC-006 Existing code in another language**: identifiers or comments
+  already exist in a language other than the code language. New code uses
+  the code language; existing code is not renamed unless the user asks.
+- **EC-007 URL slugs**: slugs are visible to end users. Without an existing
+  convention, they use the audience language.
+- **EC-008 gettext source strings**: when the project uses translation files
+  (for example `.po` files), source strings act as keys and use the code
+  language; translated values use the audience language. Without
+  translation files, visible strings use the audience language.
+- **EC-009 Fixture data**: demo data rendered in the UI uses the audience
+  language, because end users and screenshots see it.
+- **EC-010 Unclassified artifact**: an artifact is not listed in Artifact
+  Classification and its primary reader is unclear. The skill asks the
+  user once for that artifact type.
+- **EC-011 Same or non-English languages**: several roles may share one
+  language, and the code language may be other than `en` (for example
+  `"code": "fr"`). The skill MUST apply the configured languages and MUST
+  NOT switch the code language back to English.
+- **EC-012 Language tag without region**: a tag such as `fr` has no region.
+  When a region-dependent convention is needed (number, date or currency
+  formats), the skill MUST NOT assume a region; it asks once.
+- **EC-013 Low-resource language**: when the model's output quality in a
+  configured language may be lower, the skill tells the user and recommends
+  human review of audience artifacts.
 
 ## 8. Success Criteria
 
