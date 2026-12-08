@@ -3,9 +3,9 @@
 | Field        | Value                                    |
 |--------------|------------------------------------------|
 | Status       | Approved                                 |
-| Version      | 1.0.0                                    |
-| Date         | 2026-12-07                               |
-| Constitution | [v1.0.0](constitution.md)                |
+| Version      | 1.1.0                                    |
+| Date         | 2026-12-08                               |
+| Constitution | [v1.0.1](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
 
 ## 1. Overview
@@ -103,7 +103,8 @@ hard-coded formats.
   (US2)
 - **FR-007**: The skill MUST ask for all missing roles at most once per
   session, in a single question. A proposed conversation language MUST be
-  confirmed by the user before it is applied. (US2)
+  confirmed by the user before it is applied. The question MUST be asked in
+  the language of the user's message. (US2)
 - **FR-008**: Every language MUST be expressed as a BCP 47 language tag.
   (US1; Constitution, Principle II)
 - **FR-009**: Role assignments MUST stay the same for the whole session
@@ -313,3 +314,4 @@ No question blocks this version. The following are deferred:
 |---------|------------|------------------------------------------|
 | 0.1.0   | 2026-12-07 | Initial draft of all sections.           |
 | 1.0.0   | 2026-12-07 | Approved after self-review (PR #1).      |
+| 1.1.0   | 2026-12-08 | FR-007: the role question is asked in the language of the user's message. Reference constitution v1.0.1. |
