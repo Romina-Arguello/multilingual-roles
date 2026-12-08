@@ -63,6 +63,9 @@ template:
 > (for example `fr-FR`)? Code, comments and commits will be in English
 > (`en`) unless you prefer another language.
 
+Keep only the parts of the template that concern missing roles. Mention the
+code language only when it comes from the default value.
+
 If the user explicitly changes a role during the session, use the new value
 for every following artifact.
 
