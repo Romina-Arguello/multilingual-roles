@@ -30,15 +30,57 @@ language rules to the AI again and again, cost me time and focus.
 This skill aims to make those three roles explicit and persistent, so I can think
 in my own language while the output follows professional conventions.
 
+## Installation (Claude Code)
+
+### 1. Copy the skill
+
+Copy the `skills/multilingual-roles/` folder into the `.claude/skills/`
+folder of your project.
+
+### 2. Activate it in `AGENTS.md`
+
+This skill applies to every task, so its description alone does not trigger
+it reliably. Add these lines to the `AGENTS.md` file at the root of your
+project (create the file if needed):
+
+```markdown
+## Languages
+
+Use the `multilingual-roles` skill for every task that produces code, UI
+text, documentation or commit messages.
+```
+
+If your project also has a `CLAUDE.md`, Claude Code reads only that file.
+Add this line to your `CLAUDE.md` so that it imports `AGENTS.md`:
+
+```markdown
+@AGENTS.md
+```
+
+### 3. Configure the project (optional)
+
+Create a `.multilingual-roles.json` file at the root of your project and
+commit it, so that every contributor shares the same languages:
+
+```json
+{
+  "audience": "fr-FR",
+  "code": "en"
+}
+```
+
+Without this file, the assistant asks for the missing languages once per
+session.
+
 ## Status
 
-🚧 **Work in progress** — not usable yet.
+🚧 **Work in progress**: the skill works in manual tests with Claude Code. Evals are pending before the first release.
 
 ## Roadmap
 
-- [ ] Constitution (guiding principles)
-- [ ] Specification
-- [ ] `SKILL.md`
+- [x] Constitution (guiding principles)
+- [x] Specification
+- [x] `SKILL.md`
 - [ ] Evals (with/without the skill, graded by a sub-agent)
 - [ ] Documentation and publication on skills.sh
 
