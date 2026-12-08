@@ -3,9 +3,9 @@
 | Field        | Value                                    |
 |--------------|------------------------------------------|
 | Status       | Approved                                 |
-| Version      | 1.0.0                                    |
-| Date         | 2026-12-07                               |
-| Constitution | [v1.0.0](constitution.md)                |
+| Version      | 1.2.0                                    |
+| Date         | 2026-12-08                               |
+| Constitution | [v1.0.1](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
 
 ## 1. Overview
@@ -103,7 +103,8 @@ hard-coded formats.
   (US2)
 - **FR-007**: The skill MUST ask for all missing roles at most once per
   session, in a single question. A proposed conversation language MUST be
-  confirmed by the user before it is applied. (US2)
+  confirmed by the user before it is applied. The question MUST be asked in
+  the language of the user's message. (US2)
 - **FR-008**: Every language MUST be expressed as a BCP 47 language tag.
   (US1; Constitution, Principle II)
 - **FR-009**: Role assignments MUST stay the same for the whole session
@@ -113,6 +114,12 @@ hard-coded formats.
 - **FR-011**: Audience artifacts SHOULD follow the locale conventions of the
   audience language, and code SHOULD use `Intl` (or the platform
   equivalent) instead of hard-coded formats. (US5)
+- **FR-012**: The skill MUST be activated by a project instruction that
+  applies it to every task producing code, UI text, documentation or commit
+  messages, because its description alone does not trigger it reliably.
+  The skill's README MUST provide this instruction for `AGENTS.md`. The
+  skill MUST NOT create or modify the project's instruction files unless
+  the user asks. (US1, US2)
 
 ## 5. Artifact Classification
 
@@ -256,6 +263,10 @@ is recorded in the Revision History.
   If false: no conversation language is proposed; it is asked (FR-006).
 - **A-005**: The agent keeps the session context until the session ends.
   If false: roles may be asked again, which breaks FR-007.
+- **A-006**: The agent reads the project's `AGENTS.md`, directly or through
+  its own instruction file, at the start of each session.
+  If false: the user invokes the skill explicitly at the start of the
+  session (for example `/multilingual-roles` in Claude Code).
 
 ### Dependencies
 
@@ -265,6 +276,8 @@ is recorded in the Revision History.
   validator: skill format and validation.
 - **ECMAScript Internationalization API** (ECMA-402, `Intl`) or the
   platform equivalent: locale-aware formatting in code.
+- **AGENTS.md** (agents.md): project instruction file that activates the
+  skill (FR-012).
 
 ## 10. Out of Scope
 
@@ -290,7 +303,8 @@ The following are not part of this version:
 
 ## 11. Open Questions
 
-No question blocks this version. The following are deferred:
+No question blocks this version. OQ-001 to OQ-003 are deferred; OQ-004 is
+resolved.
 
 - **OQ-001 User-level configuration**: should a user-level file store the
   conversation language between sessions?
@@ -303,9 +317,13 @@ No question blocks this version. The following are deferred:
 - **OQ-003 Context compaction**: when the agent summarizes a long session,
   should the skill restate the active roles so they are not lost (A-005)?
   Decide at: Stage 6, based on SC-005 results.
-- **OQ-004 Configuration schema**: should the configuration file have a
-  JSON Schema, so that editors can validate it?
-  Decide at: Stage 5.
+- **OQ-004 Configuration schema** (resolved): should the configuration file
+  have a JSON Schema, so that editors can validate it?
+  Decision: no schema in this version. The file has two optional keys, a
+  `$schema` key would trigger EC-003, and a schema cannot fully validate
+  BCP 47 tags (EC-001 remains the safeguard).
+  Revisit if: the configuration grows (see OQ-002). Then publish the schema
+  to SchemaStore, which editors match by file name, without a `$schema` key.
 
 ## 12. Revision History
 
@@ -313,3 +331,6 @@ No question blocks this version. The following are deferred:
 |---------|------------|------------------------------------------|
 | 0.1.0   | 2026-12-07 | Initial draft of all sections.           |
 | 1.0.0   | 2026-12-07 | Approved after self-review (PR #1).      |
+| 1.1.0   | 2026-12-08 | FR-007: the role question is asked in the language of the user's message. Reference constitution v1.0.1. |
+| 1.1.1   | 2026-12-08 | OQ-004 resolved: no JSON Schema in this version. |
+| 1.2.0   | 2026-12-08 | FR-012 and A-006: activation through the project's AGENTS.md, after manual tests showed that the description alone does not trigger the skill. |
