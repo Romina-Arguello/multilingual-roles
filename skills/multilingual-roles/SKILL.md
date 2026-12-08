@@ -120,3 +120,33 @@ README) only when the user explicitly asks for it.
 
 For ambiguous artifacts (URL slugs, gettext source strings, fixture data)
 and artifacts not listed here, see Edge cases.
+
+## Edge cases
+
+If the project already follows a convention for an ambiguous artifact,
+follow it. Otherwise:
+
+- **One-off request**: when the user asks for a single artifact in another
+  language (for example one English UI string), apply it to that artifact
+  only. The roles do not change.
+- **Mixed-language messages**: if the user writes in another language or
+  mixes languages, keep the conversation language unless the user
+  explicitly asks to change it.
+- **Existing code in another language**: write new code in the code
+  language. Do not rename existing identifiers or comments unless the user
+  asks.
+- **URL slugs**: end users see them, so use the audience language.
+- **gettext source strings**: when the project has translation files (for
+  example `.po` files), source strings act as keys and use the code
+  language; translated values use the audience language. Without
+  translation files, visible strings use the audience language.
+- **Fixture data**: demo data rendered in the UI uses the audience language.
+- **Unclassified artifact**: if an artifact is not in the classification
+  table and its primary reader is unclear, ask the user once for that
+  artifact type.
+- **Tag without region**: if a tag such as `fr` has no region and a
+  region-dependent format is needed (numbers, dates, currencies), do not
+  assume a region; ask once.
+- **Low-resource language**: if your output quality in a configured
+  language may be lower, tell the user and recommend human review of
+  audience artifacts.
