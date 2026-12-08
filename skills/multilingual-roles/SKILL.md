@@ -36,3 +36,32 @@ commit message) belongs to exactly one role, decided by its primary reader:
   `fr-FR`, `en`).
 - Several roles may share one language. Never switch a configured code
   language back to English.
+
+## Resolve the roles
+
+Resolve each role from the first source that gives a value, in this order:
+
+1. An explicit instruction from the user in the conversation.
+2. The project configuration file (see Configuration file). It never sets
+   the conversation language.
+3. A single question to the user.
+4. The default value, which exists only for the code language: `en`.
+
+The conversation and audience languages have no default. Never apply them
+without an explicit instruction or a confirmation from the user.
+
+When roles are missing, ask for all of them in one question, once per
+session, before producing the first artifact that needs them. You may
+propose the language of the user's message as the conversation language;
+apply it only after the user confirms. Do not ask for the code language.
+
+Ask the question in the language of the user's message, following this
+template:
+
+> Before I start, two questions: should I talk with you in <proposed
+> language> (`<tag>`)? Which language do the end users of the product read
+> (for example `fr-FR`)? Code, comments and commits will be in English
+> (`en`) unless you prefer another language.
+
+If the user explicitly changes a role during the session, use the new value
+for every following artifact.
