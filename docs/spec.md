@@ -3,7 +3,7 @@
 | Field        | Value                                    |
 |--------------|------------------------------------------|
 | Status       | Approved                                 |
-| Version      | 1.1.0                                    |
+| Version      | 1.1.1                                    |
 | Date         | 2026-12-08                               |
 | Constitution | [v1.0.1](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
@@ -291,7 +291,8 @@ The following are not part of this version:
 
 ## 11. Open Questions
 
-No question blocks this version. The following are deferred:
+No question blocks this version. OQ-001 to OQ-003 are deferred; OQ-004 is
+resolved.
 
 - **OQ-001 User-level configuration**: should a user-level file store the
   conversation language between sessions?
@@ -304,9 +305,13 @@ No question blocks this version. The following are deferred:
 - **OQ-003 Context compaction**: when the agent summarizes a long session,
   should the skill restate the active roles so they are not lost (A-005)?
   Decide at: Stage 6, based on SC-005 results.
-- **OQ-004 Configuration schema**: should the configuration file have a
-  JSON Schema, so that editors can validate it?
-  Decide at: Stage 5.
+- **OQ-004 Configuration schema** (resolved): should the configuration file
+  have a JSON Schema, so that editors can validate it?
+  Decision: no schema in this version. The file has two optional keys, a
+  `$schema` key would trigger EC-003, and a schema cannot fully validate
+  BCP 47 tags (EC-001 remains the safeguard).
+  Revisit if: the configuration grows (see OQ-002). Then publish the schema
+  to SchemaStore, which editors match by file name, without a `$schema` key.
 
 ## 12. Revision History
 
@@ -315,3 +320,4 @@ No question blocks this version. The following are deferred:
 | 0.1.0   | 2026-12-07 | Initial draft of all sections.           |
 | 1.0.0   | 2026-12-07 | Approved after self-review (PR #1).      |
 | 1.1.0   | 2026-12-08 | FR-007: the role question is asked in the language of the user's message. Reference constitution v1.0.1. |
+| 1.1.1   | 2026-12-08 | OQ-004 resolved: no JSON Schema in this version. |
