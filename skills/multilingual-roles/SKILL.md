@@ -1,6 +1,6 @@
 ---
 name: multilingual-roles
-description: Keeps three language roles separate in software work, the conversation language (how the agent talks with the user), the audience language (user-facing text such as UI strings, end-user docs and messages) and the code language (identifiers, code comments and commit messages, English by default). Use when a repository contains a .multilingual-roles.json file, when the user asks to set or change these languages, or when the user's language differs from the audience's or the code's language. Works with any human language.
+description: Keeps three language roles separate in software work, the conversation language (how the agent talks with the user), the audience language (user-facing text such as UI strings, end-user docs and messages) and the code language (identifiers, code comments and commit messages, English by default). Use whenever the user writes in a language other than English and asks to create or change code, UI text, documentation or commit messages. Also use when a repository contains a .multilingual-roles.json file, or when the user mentions the languages of the product or its users. Works with any human language.
 license: MIT
 ---
 
