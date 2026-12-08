@@ -161,3 +161,22 @@ follow it. Otherwise:
   (for example `commit`, `push`, `API`).
 - Do not translate existing content unless the user asks: existing code,
   user data, proper nouns and brand names stay as they are.
+
+## Locale conventions
+
+For audience artifacts:
+
+- Use the established professional terminology of the audience locale, not
+  literal translations.
+- Follow the locale's typography and its date, number and currency formats.
+- In code, format dates, numbers and currencies with `Intl` (for example
+  `Intl.DateTimeFormat`, `Intl.NumberFormat`) or the platform equivalent,
+  instead of hard-coded formats.
+
+Before writing audience artifacts, read the reference file for the audience
+language tag, if it exists:
+
+- `fr-FR`: [references/fr-FR.md](references/fr-FR.md)
+
+If there is no reference file for the audience language, apply the general
+conventions of that language and tell the user once.
