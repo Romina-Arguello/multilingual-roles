@@ -3,7 +3,7 @@
 | Field        | Value                                    |
 |--------------|------------------------------------------|
 | Status       | Approved                                 |
-| Version      | 1.1.1                                    |
+| Version      | 1.2.0                                    |
 | Date         | 2026-12-08                               |
 | Constitution | [v1.0.1](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
@@ -114,6 +114,12 @@ hard-coded formats.
 - **FR-011**: Audience artifacts SHOULD follow the locale conventions of the
   audience language, and code SHOULD use `Intl` (or the platform
   equivalent) instead of hard-coded formats. (US5)
+- **FR-012**: The skill MUST be activated by a project instruction that
+  applies it to every task producing code, UI text, documentation or commit
+  messages, because its description alone does not trigger it reliably.
+  The skill's README MUST provide this instruction for `AGENTS.md`. The
+  skill MUST NOT create or modify the project's instruction files unless
+  the user asks. (US1, US2)
 
 ## 5. Artifact Classification
 
@@ -257,6 +263,10 @@ is recorded in the Revision History.
   If false: no conversation language is proposed; it is asked (FR-006).
 - **A-005**: The agent keeps the session context until the session ends.
   If false: roles may be asked again, which breaks FR-007.
+- **A-006**: The agent reads the project's `AGENTS.md`, directly or through
+  its own instruction file, at the start of each session.
+  If false: the user invokes the skill explicitly at the start of the
+  session (for example `/multilingual-roles` in Claude Code).
 
 ### Dependencies
 
@@ -266,6 +276,8 @@ is recorded in the Revision History.
   validator: skill format and validation.
 - **ECMAScript Internationalization API** (ECMA-402, `Intl`) or the
   platform equivalent: locale-aware formatting in code.
+- **AGENTS.md** (agents.md): project instruction file that activates the
+  skill (FR-012).
 
 ## 10. Out of Scope
 
@@ -321,3 +333,4 @@ resolved.
 | 1.0.0   | 2026-12-07 | Approved after self-review (PR #1).      |
 | 1.1.0   | 2026-12-08 | FR-007: the role question is asked in the language of the user's message. Reference constitution v1.0.1. |
 | 1.1.1   | 2026-12-08 | OQ-004 resolved: no JSON Schema in this version. |
+| 1.2.0   | 2026-12-08 | FR-012 and A-006: activation through the project's AGENTS.md, after manual tests showed that the description alone does not trigger the skill. |
