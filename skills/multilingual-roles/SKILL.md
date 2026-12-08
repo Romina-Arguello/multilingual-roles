@@ -65,3 +65,28 @@ template:
 
 If the user explicitly changes a role during the session, use the new value
 for every following artifact.
+
+## Configuration file
+
+If the project repository has a `.multilingual-roles.json` file at its root,
+read it. It is a JSON object, and every key is optional:
+
+| Key        | Value               | If missing                  |
+|------------|---------------------|-----------------------------|
+| `audience` | BCP 47 language tag | Ask (see Resolve the roles) |
+| `code`     | BCP 47 language tag | `en`                        |
+
+```json
+{
+  "audience": "fr-FR",
+  "code": "en"
+}
+```
+
+- If the file is not valid JSON, tell the user and continue as if the file
+  were absent.
+- If a value is not a valid BCP 47 tag, do not guess: report the invalid
+  value and ask for that role in the single question.
+- If the file has any other key (for example `conversation`), ignore it and
+  tell the user why: the conversation language is a personal preference,
+  not a project setting.
