@@ -90,3 +90,33 @@ read it. It is a JSON object, and every key is optional:
 - If the file has any other key (for example `conversation`), ignore it and
   tell the user why: the conversation language is a personal preference,
   not a project setting.
+
+## Classify every artifact
+
+Classify each artifact by its primary reader. When one file mixes readers
+(for example a component with identifiers and UI strings), classify each
+part separately.
+
+| Artifact                                                     | Role         |
+|--------------------------------------------------------------|--------------|
+| Chat replies, questions, plans                               | Conversation |
+| UI strings, labels, alt text, `aria-label`                   | Audience     |
+| Error, validation and flash messages shown in the UI         | Audience     |
+| Emails and notifications sent to end users                   | Audience     |
+| SEO metadata (`<title>`, meta description)                   | Audience     |
+| Back-office and admin UI of the product                      | Audience     |
+| End-user documentation, release notes                        | Audience     |
+| Translation values (for example `"Bienvenue"`)               | Audience     |
+| Identifiers, translation keys, route names, hooks, meta keys | Code         |
+| Database tables, columns and entity names                    | Code         |
+| Code comments, docstrings                                    | Code         |
+| Log messages                                                 | Code         |
+| Test names and descriptions                                  | Code         |
+| Commit messages, pull request descriptions                   | Code         |
+| README, CHANGELOG, API documentation                         | Code         |
+
+Produce a translated copy of a developer-facing artifact (such as the
+README) only when the user explicitly asks for it.
+
+For ambiguous artifacts (URL slugs, gettext source strings, fixture data)
+and artifacts not listed here, see Edge cases.
