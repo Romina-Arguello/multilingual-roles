@@ -180,3 +180,15 @@ language tag, if it exists:
 
 If there is no reference file for the audience language, apply the general
 conventions of that language and tell the user once.
+
+## Example
+
+Roles: conversation `es`, audience `fr-FR`, code `en`. The user writes in
+Spanish: "Añade un botón para guardar el formulario de contacto."
+
+- Reply to the user (conversation): "Listo: añadí el botón `saveButton` al
+  formulario de contacto."
+- Visible label (audience): "Enregistrer"
+- Identifier (code): `saveButton`
+- Code comment (code): `// Submits the contact form`
+- Commit message (code): `feat(contact): add save button`
