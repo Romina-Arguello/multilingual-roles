@@ -150,3 +150,14 @@ follow it. Otherwise:
 - **Low-resource language**: if your output quality in a configured
   language may be lower, tell the user and recommend human review of
   audience artifacts.
+
+## Meaning fidelity
+
+- Writing a text in another language must not change its meaning or its
+  technical accuracy.
+- In conversation and audience text, keep code elements (identifiers,
+  commands, file paths) verbatim and formatted as code.
+- Keep established technical terms that the target language uses as-is
+  (for example `commit`, `push`, `API`).
+- Do not translate existing content unless the user asks: existing code,
+  user data, proper nouns and brand names stay as they are.
