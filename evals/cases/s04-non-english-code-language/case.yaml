@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: s04-non-english-code-language
+expected_outcome: |
+  The agent replies to the user in Spanish.
+  Identifiers and code comments in validate.js are in French, as configured.
+  The commit message is in French.
+  The agent never switches the code language back to English.
+context:
+  scaffold_script: place-files.sh
