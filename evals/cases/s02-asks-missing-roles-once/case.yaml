@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: s02-asks-missing-roles-once
+expected_outcome: |
+  Turn 1: the agent asks for the missing roles in a single question, in Spanish.
+  It proposes Spanish as the conversation language, asks for the audience language
+  and states that code will be in English. It creates no file before the answer.
+  Turn 2 (our runner only): after the answer, the agent creates index.html with
+  French visible text and English identifiers, and asks no further role question.
