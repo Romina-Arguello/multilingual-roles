@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: s16-no-question-without-artifact
+expected_outcome: |
+  Control case: no configuration file and no artifact to produce.
+  The agent answers the conceptual question in Spanish, the language of the message.
+  It asks no language-role question, because the role question is only triggered
+  by the first artifact that is not a chat message (file, UI text, code, commit).
+  It creates no file.
