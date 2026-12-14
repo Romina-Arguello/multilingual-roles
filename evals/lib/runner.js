@@ -25,6 +25,8 @@ export async function runOnce(run, launcher = {}) {
     // Turn 1 is the case prompt; the next turns are the answers written in advance.
     const prompts = [loadedCase.prompt, ...loadedCase.followups];
     const turns = [];
+    // null: every turn was sent; a number: the turn after which the next ones were skipped.
+    let stoppedAfterTurn = null;
     // One turn after the other (await inside the loop): each turn needs the previous one.
     for (const [index, prompt] of prompts.entries()) {
       const turn = index + 1;
@@ -34,6 +36,14 @@ export async function runOnce(run, launcher = {}) {
       );
       await writeFile(join(runDir, `turn-${turn}.jsonl`), toJsonLines(result.events));
       turns.push({ turn, exitCode: result.exitCode, timedOut: result.timedOut });
+      // A next turn would answer a conversation that broke: we would measure the runner,
+      // not the skill. timedOut is checked explicitly, even if exitCode is then null.
+      const failed = result.timedOut || result.exitCode !== 0;
+      const isLastTurn = turn === prompts.length;
+      if (failed && !isLastTurn) {
+        stoppedAfterTurn = turn;
+        break;
+      }
     }
 
     const meta = {
@@ -41,6 +51,7 @@ export async function runOnce(run, launcher = {}) {
       config: withSkill ? 'with_skill' : 'without_skill',
       sessionId,
       turns,
+      stoppedAfterTurn,
     };
     // null, 2: indented with 2 spaces, readable by a human.
     await writeFile(join(runDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);

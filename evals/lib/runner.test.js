@@ -12,6 +12,12 @@ const FAKE_CLAUDE = {
   commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
 };
 
+// Same, but exits with code 1: a turn that fails.
+const FAILING_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'failing-claude.js')],
+};
+
 // Smallest case, shaped like the object loadCase returns: no fixture, one turn.
 const SINGLE_TURN_CASE = {
   name: 's99-single-turn',
@@ -107,6 +113,7 @@ test('sends each follow-up turn in the same session and workspace', async () => 
       { turn: 1, exitCode: 0, timedOut: false },
       { turn: 2, exitCode: 0, timedOut: false },
     ]);
+    assert.equal(meta.stoppedAfterTurn, null);
     const turn1 = parseJsonLines(await readFile(join(runDir, 'turn-1.jsonl'), 'utf8'));
     const turn2 = parseJsonLines(await readFile(join(runDir, 'turn-2.jsonl'), 'utf8'));
 
@@ -118,5 +125,19 @@ test('sends each follow-up turn in the same session and workspace', async () => 
     // Same test project for both turns: turn 2 sees the files of turn 1.
     const cwdOf = (events) => events.find((event) => event.type === 'system').cwd;
     assert.equal(cwdOf(turn2), cwdOf(turn1));
+  });
+});
+
+test('stops before the next turns when a turn fails', async () => {
+  await withResultsDir(async (resultsDir) => {
+    const runDir = join(resultsDir, 'run-1');
+    const twoTurnCase = { ...SINGLE_TURN_CASE, followups: ['Español.'] };
+
+    const meta = await runOnce({ loadedCase: twoTurnCase, withSkill: false, runDir }, FAILING_CLAUDE);
+
+    assert.deepEqual(meta.turns, [{ turn: 1, exitCode: 1, timedOut: false }]);
+    assert.equal(meta.stoppedAfterTurn, 1);
+    // Turn 2 was never sent: no transcript for it.
+    await assert.rejects(access(join(runDir, 'turn-2.jsonl')), { code: 'ENOENT' });
   });
 });
