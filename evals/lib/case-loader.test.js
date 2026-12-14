@@ -100,3 +100,19 @@ test('loads the follow-up turns and their graders', async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('rejects text before the first turn heading of followups.md', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mr-case-'));
+  try {
+    const caseDir = join(root, 's99-sample-case');
+    await mkdir(join(caseDir, 'graders'), { recursive: true });
+    await writeFile(join(caseDir, 'prompt.md'), 'Hola');
+    // Forgotten heading: this message would be silently lost.
+    await writeFile(join(caseDir, 'followups.md'), 'Sí, en español.\n');
+
+    // rejects = the async version of throws: it awaits the Promise.
+    await assert.rejects(loadCase(caseDir), /line 1 of followups\.md/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

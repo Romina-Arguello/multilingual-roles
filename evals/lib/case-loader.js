@@ -95,11 +95,18 @@ async function loadFollowups(caseDir) {
   }
 
   const turns = [];
-  for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     if (TURN_HEADING.test(line)) {
       turns.push([]); // A heading starts a new turn.
     } else if (turns.length > 0) {
       turns[turns.length - 1].push(line); // Line of the current turn.
+    } else if (line.trim() !== '') {
+      // Text before any heading would be silently lost: fail loudly instead.
+      throw new Error(
+        `Text before the first "## Turn N" heading at line ${index + 1} of ${FOLLOWUPS_FILE}.`,
+      );
     }
   }
   return turns.map((lines) => lines.join('\n').trim());
