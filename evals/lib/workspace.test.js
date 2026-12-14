@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -23,6 +23,10 @@ test('creates a clean git repository with one initial commit', async () => {
     // Empty status: nothing is modified or untracked after the initial commit.
     const { stdout: status } = await run('git', ['status', '--porcelain'], { cwd: workspace });
     assert.equal(status, '');
+
+    // without_skill: neither the skill nor AGENTS.md (access rejects = file missing).
+    await assert.rejects(access(join(workspace, '.claude')));
+    await assert.rejects(access(join(workspace, 'AGENTS.md')));
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
@@ -50,6 +54,36 @@ test('places the fixture files with place-files.sh and commits them', async () =
   } finally {
     await rm(caseRoot, { recursive: true, force: true });
     // workspace is undefined if createWorkspace failed: nothing to delete then.
+    if (workspace) await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test('installs the skill and AGENTS.md when the run is with_skill', async () => {
+  // A fake skill folder with a nested file, to check the recursive copy.
+  const skillDir = await mkdtemp(join(tmpdir(), 'mr-skill-'));
+  let workspace;
+  try {
+    await mkdir(join(skillDir, 'references'));
+    await writeFile(join(skillDir, 'SKILL.md'), '# Skill');
+    await writeFile(join(skillDir, 'references', 'fr-FR.md'), '# fr-FR');
+
+    workspace = await createWorkspace(
+      { scaffoldScript: null },
+      { withSkill: true, skillDir },
+    );
+
+    const installed = join(workspace, '.claude', 'skills', 'multilingual-roles');
+    assert.equal(await readFile(join(installed, 'SKILL.md'), 'utf8'), '# Skill');
+    assert.equal(await readFile(join(installed, 'references', 'fr-FR.md'), 'utf8'), '# fr-FR');
+
+    const agents = await readFile(join(workspace, 'AGENTS.md'), 'utf8');
+    assert.match(agents, /Use the `multilingual-roles` skill for every task/);
+
+    // The skill and AGENTS.md are part of the initial commit.
+    const { stdout: status } = await run('git', ['status', '--porcelain'], { cwd: workspace });
+    assert.equal(status, '');
+  } finally {
+    await rm(skillDir, { recursive: true, force: true });
     if (workspace) await rm(workspace, { recursive: true, force: true });
   }
 });

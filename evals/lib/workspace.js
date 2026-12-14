@@ -1,6 +1,6 @@
 // Builds a fresh, isolated test project for one eval run.
 import { execFile } from 'node:child_process';
-import { mkdtemp } from 'node:fs/promises';
+import { cp, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -15,16 +15,30 @@ const GIT_SETTINGS = [
 ];
 const INITIAL_COMMIT_MESSAGE = 'chore: initial fixture';
 
+const SKILL_NAME = 'multilingual-roles';
+// Same activation lines as the README "Installation" section: we test what users install.
+const AGENTS_MD = [
+  '## Languages',
+  '',
+  'Use the `multilingual-roles` skill for every task that produces code, UI',
+  'text, documentation or commit messages.',
+  '',
+].join('\n');
+
 /**
  * Creates the test project of one run in the system temp folder.
  * @param {{ scaffoldScript: string | null }} loadedCase - The case, from loadCase.
- * @param {{ withSkill: boolean }} options - The configuration of the run.
+ * @param {{ withSkill: boolean, skillDir?: string }} options - The configuration of the run;
+ *   skillDir (the skill folder to install) is required when withSkill is true.
  * @returns {Promise<string>} Absolute path of the test project.
  */
 export async function createWorkspace(loadedCase, options) {
   const workspace = await mkdtemp(join(tmpdir(), 'mr-run-'));
   if (loadedCase.scaffoldScript !== null) {
     await placeFixture(loadedCase.scaffoldScript, workspace);
+  }
+  if (options.withSkill) {
+    await installSkill(options.skillDir, workspace);
   }
   await initRepository(workspace);
   return workspace;
@@ -39,6 +53,18 @@ async function placeFixture(scriptPath, workspace) {
   // Unix tools such as dirname only split paths on "/": convert Windows "\".
   const bashPath = scriptPath.replaceAll('\\', '/');
   await run('bash', [bashPath], { cwd: workspace });
+}
+
+/**
+ * Installs the skill as a project skill and activates it in AGENTS.md.
+ * @param {string} skillDir - Absolute path of the skill folder (with SKILL.md).
+ * @param {string} workspace - Absolute path of the test project.
+ */
+async function installSkill(skillDir, workspace) {
+  const target = join(workspace, '.claude', 'skills', SKILL_NAME);
+  // recursive: copies sub-folders and creates the missing parent folders.
+  await cp(skillDir, target, { recursive: true });
+  await writeFile(join(workspace, 'AGENTS.md'), AGENTS_MD);
 }
 
 /**
