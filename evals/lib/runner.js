@@ -67,7 +67,9 @@ export async function runOnce(run, launcher = {}) {
     return meta;
   } finally {
     // Runs even when the agent fails: no temp workspace is ever left behind.
-    await rm(workspace, { recursive: true, force: true });
+    // maxRetries: on Windows a folder can stay locked a few ms after a process ends
+    // (EBUSY); Node then retries, waiting retryDelay ms longer each time.
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 
