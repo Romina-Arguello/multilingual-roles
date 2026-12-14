@@ -1,6 +1,6 @@
 // Runs one eval case once and saves what happened in a run folder.
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runAgent } from './agent.js';
 import { createWorkspace } from './workspace.js';
@@ -19,23 +19,30 @@ export async function runOnce(run, launcher = {}) {
   // Created here, not by claude: we must know it to resume the session on turn 2.
   const sessionId = randomUUID();
 
-  const result = await runAgent(
-    { workspace, prompt: loadedCase.prompt, options: loadedCase.options, sessionId },
-    launcher,
-  );
+  try {
+    const result = await runAgent(
+      { workspace, prompt: loadedCase.prompt, options: loadedCase.options, sessionId },
+      launcher,
+    );
 
-  // recursive: creates the missing parent folders, and no error if runDir already exists.
-  await mkdir(runDir, { recursive: true });
-  await writeFile(join(runDir, 'turn-1.jsonl'), toJsonLines(result.events));
-  const meta = {
-    case: loadedCase.name,
-    config: withSkill ? 'with_skill' : 'without_skill',
-    sessionId,
-    turns: [{ turn: 1, exitCode: result.exitCode, timedOut: result.timedOut }],
-  };
-  // null, 2: indented with 2 spaces, readable by a human.
-  await writeFile(join(runDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
-  return meta;
+    // recursive: creates the missing parent folders, and no error if runDir already exists.
+    await mkdir(runDir, { recursive: true });
+    await writeFile(join(runDir, 'turn-1.jsonl'), toJsonLines(result.events));
+    const meta = {
+      case: loadedCase.name,
+      config: withSkill ? 'with_skill' : 'without_skill',
+      sessionId,
+      turns: [{ turn: 1, exitCode: result.exitCode, timedOut: result.timedOut }],
+    };
+    // null, 2: indented with 2 spaces, readable by a human.
+    await writeFile(join(runDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
+    // The graders read the final files and the Git history (commit messages).
+    await cp(workspace, join(runDir, 'project'), { recursive: true });
+    return meta;
+  } finally {
+    // Runs even when the agent fails: no temp workspace is ever left behind.
+    await rm(workspace, { recursive: true, force: true });
+  }
 }
 
 /**

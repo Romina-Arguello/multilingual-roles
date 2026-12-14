@@ -1,7 +1,7 @@
 // Tests for the runner: one eval run, from the test project to the saved results.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runOnce } from './runner.js';
@@ -72,5 +72,21 @@ test('saves the turn 1 transcript and the run metadata', async () => {
     const index = args.indexOf('--session-id');
     assert.notEqual(index, -1, 'claude did not receive --session-id');
     assert.equal(args[index + 1], meta.sessionId);
+  });
+});
+
+test('copies the final project with its Git history and deletes the temp workspace', async () => {
+  await withResultsDir(async (resultsDir) => {
+    const runDir = join(resultsDir, 'run-1');
+
+    await runOnce({ loadedCase: SINGLE_TURN_CASE, withSkill: false, runDir }, FAKE_CLAUDE);
+
+    // .git/HEAD exists in every Git repository: the history was copied too.
+    await access(join(runDir, 'project', '.git', 'HEAD'));
+
+    // The fake claude reports the folder it ran in: the temp workspace.
+    const events = parseJsonLines(await readFile(join(runDir, 'turn-1.jsonl'), 'utf8'));
+    const { cwd: workspace } = events.find((event) => event.type === 'system');
+    await assert.rejects(access(workspace), { code: 'ENOENT' });
   });
 });
