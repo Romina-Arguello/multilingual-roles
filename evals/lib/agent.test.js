@@ -13,9 +13,21 @@ const FAKE_CLAUDE = {
   commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
 };
 
-test('runs claude headless in the workspace and parses its JSON Lines output', async () => {
+/**
+ * Runs a test body with a fresh empty folder, deleted afterwards even if the test fails.
+ * @param {(workspace: string) => Promise<void>} callback - The test body.
+ */
+async function withWorkspace(callback) {
   const workspace = await mkdtemp(join(tmpdir(), 'mr-agent-'));
   try {
+    await callback(workspace);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+}
+
+test('runs claude headless in the workspace and parses its JSON Lines output', async () => {
+  await withWorkspace(async (workspace) => {
     const prompt = '¿Qué diferencia hay entre `let` y `const` en JavaScript?';
 
     const result = await runAgent({ workspace, prompt }, FAKE_CLAUDE);
@@ -32,14 +44,11 @@ test('runs claude headless in the workspace and parses its JSON Lines output', a
       '--verbose',
     ]);
     assert.equal(final.type, 'result');
-  } finally {
-    await rm(workspace, { recursive: true, force: true });
-  }
+  });
 });
 
 test('passes the case options: available tools, pre-approved tools and max turns', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'mr-agent-'));
-  try {
+  await withWorkspace(async (workspace) => {
     // Same keys as the front matter of prompt.md (read by loadCase).
     const options = { max_turns: 20, allowed_tools: ['Read', 'Write'] };
 
@@ -52,7 +61,22 @@ test('passes the case options: available tools, pre-approved tools and max turns
       '--allowedTools', 'Read,Write',
       '--max-turns', '20',
     ]);
-  } finally {
-    await rm(workspace, { recursive: true, force: true });
-  }
+  });
+});
+
+// The node:test timeout fails the test instead of letting it hang if the stop does not work.
+test('stops claude when the case timeout is reached', { timeout: 10_000 }, async () => {
+  await withWorkspace(async (workspace) => {
+    const slowClaude = {
+      command: process.execPath,
+      commandArgs: [join(import.meta.dirname, 'test-doubles', 'slow-claude.js')],
+    };
+    const options = { timeout_seconds: 1 };
+
+    const result = await runAgent({ workspace, prompt: 'Hola', options }, slowClaude);
+
+    assert.equal(result.timedOut, true);
+    // The events written before the stop are kept: they help to understand the failure.
+    assert.equal(result.events[0].type, 'system');
+  });
 });

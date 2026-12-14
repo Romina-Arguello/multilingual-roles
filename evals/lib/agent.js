@@ -12,7 +12,8 @@ const SETTING_SOURCES = 'project,local';
  *   options is the front matter of prompt.md.
  * @param {{ command?: string, commandArgs?: string[] }} [launcher] - The program to start;
  *   the tests inject a fake claude here.
- * @returns {Promise<{ exitCode: number, events: object[] }>} Exit code and stream-json events.
+ * @returns {Promise<{ exitCode: number | null, timedOut: boolean, events: object[] }>}
+ *   Exit code (null when the process was stopped), timeout flag and stream-json events.
  */
 export async function runAgent(run, launcher = {}) {
   const { command = 'claude', commandArgs = [] } = launcher;
@@ -26,8 +27,16 @@ export async function runAgent(run, launcher = {}) {
     '--verbose',
     ...caseOptionArgs(run.options),
   ];
-  const { exitCode, stdout } = await spawnAndCollect(command, args, run.workspace);
-  return { exitCode, events: parseJsonLines(stdout) };
+  // ?. (optional chaining): undefined instead of a TypeError when run.options is missing.
+  const timeoutSeconds = run.options?.timeout_seconds;
+  const timeoutMs = timeoutSeconds === undefined ? undefined : timeoutSeconds * 1000;
+  const { exitCode, stdout, timedOut } = await spawnAndCollect(
+    command,
+    args,
+    run.workspace,
+    timeoutMs,
+  );
+  return { exitCode, timedOut, events: parseJsonLines(stdout, timedOut) };
 }
 
 /**
@@ -55,9 +64,10 @@ function caseOptionArgs(options = {}) {
  * @param {string} command - Program to start.
  * @param {string[]} args - Its arguments, one per array item.
  * @param {string} cwd - Folder the program runs in.
- * @returns {Promise<{ exitCode: number, stdout: string }>}
+ * @param {number} [timeoutMs] - Stops the program after this delay, in milliseconds.
+ * @returns {Promise<{ exitCode: number | null, stdout: string, timedOut: boolean }>}
  */
-function spawnAndCollect(command, args, cwd) {
+function spawnAndCollect(command, args, cwd, timeoutMs) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
@@ -65,26 +75,45 @@ function spawnAndCollect(command, args, cwd) {
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     let stdout = '';
+    let timedOut = false;
+    const timer =
+      timeoutMs === undefined
+        ? null
+        : setTimeout(() => {
+            timedOut = true;
+            // Asks the program to stop; "close" is emitted once it has ended.
+            child.kill();
+          }, timeoutMs);
     child.stdout.setEncoding('utf8');
     // The output arrives in chunks: we join them as they come.
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
     });
     // "error": the program could not start at all (for example, not found).
-    child.on('error', reject);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     // "close": the program has ended and its output streams are closed.
-    child.on('close', (exitCode) => resolve({ exitCode, stdout }));
+    // clearTimeout: a pending timer would keep our own process alive.
+    child.on('close', (exitCode) => {
+      clearTimeout(timer);
+      resolve({ exitCode, stdout, timedOut });
+    });
   });
 }
 
 /**
  * Parses JSON Lines text: one JSON object per non-empty line.
  * @param {string} text - Raw standard output.
+ * @param {boolean} stopped - True when the program was stopped: its last line may be cut.
  * @returns {object[]}
  */
-function parseJsonLines(text) {
-  return text
-    .split('\n')
+function parseJsonLines(text, stopped) {
+  const lines = text.split('\n');
+  // A complete line ends with "\n": after a stop, the text after the last one is dropped.
+  if (stopped) lines.pop();
+  return lines
     .filter((line) => line.trim() !== '')
     .map((line) => JSON.parse(line));
 }
