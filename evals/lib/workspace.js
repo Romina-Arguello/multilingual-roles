@@ -17,7 +17,7 @@ const INITIAL_COMMIT_MESSAGE = 'chore: initial fixture';
 
 const SKILL_NAME = 'multilingual-roles';
 // Same activation lines as the README "Installation" section: we test what users install.
-const AGENTS_MD = [
+export const AGENTS_MD = [
   '## Languages',
   '',
   'Use the `multilingual-roles` skill for every task that produces code, UI',

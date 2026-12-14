@@ -6,7 +6,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { createWorkspace } from './workspace.js';
+import { AGENTS_MD, createWorkspace } from './workspace.js';
 
 // execFile uses callbacks; promisify turns it into a function that returns a Promise.
 const run = promisify(execFile);
@@ -86,4 +86,12 @@ test('installs the skill and AGENTS.md when the run is with_skill', async () => 
     await rm(skillDir, { recursive: true, force: true });
     if (workspace) await rm(workspace, { recursive: true, force: true });
   }
+});
+
+test('AGENTS_MD matches the activation lines of the README', async () => {
+  // import.meta.dirname = folder of this test file (evals/lib), whatever the cwd.
+  const readmePath = join(import.meta.dirname, '..', '..', 'README.md');
+  const readme = (await readFile(readmePath, 'utf8')).replace(/\r\n/g, '\n');
+  // If one changes without the other, users and evals would not test the same thing.
+  assert.ok(readme.includes(AGENTS_MD.trim()), 'README and AGENTS_MD differ');
 });
