@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runAgent } from './agent.js';
+import { MODEL, runAgent } from './agent.js';
 import { createWorkspace } from './workspace.js';
 
 /**
@@ -27,6 +27,8 @@ export async function runOnce(run, launcher = {}) {
     const turns = [];
     // null: every turn was sent; a number: the turn after which the next ones were skipped.
     let stoppedAfterTurn = null;
+    // performance.now(): a monotonic clock in milliseconds, not changed by clock updates.
+    const startedAt = performance.now();
     // One turn after the other (await inside the loop): each turn needs the previous one.
     for (const [index, prompt] of prompts.entries()) {
       const turn = index + 1;
@@ -46,9 +48,14 @@ export async function runOnce(run, launcher = {}) {
       }
     }
 
+    // Time spent by the agent turns only (not the workspace set-up), in whole milliseconds.
+    const durationMs = Math.round(performance.now() - startedAt);
+
     const meta = {
       case: loadedCase.name,
       config: withSkill ? 'with_skill' : 'without_skill',
+      model: MODEL,
+      durationMs,
       sessionId,
       turns,
       stoppedAfterTurn,

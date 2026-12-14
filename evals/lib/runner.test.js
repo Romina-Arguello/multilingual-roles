@@ -141,3 +141,19 @@ test('stops before the next turns when a turn fails', async () => {
     await assert.rejects(access(join(runDir, 'turn-2.jsonl')), { code: 'ENOENT' });
   });
 });
+
+test('records the model and the duration of the run', async () => {
+  await withResultsDir(async (resultsDir) => {
+    const runDir = join(resultsDir, 'run-1');
+
+    const meta = await runOnce({ loadedCase: SINGLE_TURN_CASE, withSkill: false, runDir }, FAKE_CLAUDE);
+
+    assert.equal(meta.model, 'claude-sonnet-5-5');
+    // Whole milliseconds: the exact duration changes on every run, so we check its shape.
+    assert.ok(Number.isInteger(meta.durationMs), 'durationMs is not an integer');
+    assert.ok(meta.durationMs >= 0, 'durationMs is negative');
+    // The returned object and meta.json hold the same data.
+    const saved = JSON.parse(await readFile(join(runDir, 'meta.json'), 'utf8'));
+    assert.deepEqual(saved, meta);
+  });
+});

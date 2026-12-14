@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process';
 
 // Full model name, not an alias: an alias such as "sonnet" can change target.
-const MODEL = 'claude-sonnet-5-5';
+// Exported: the runner records it with every result (reproducibility).
+export const MODEL = 'claude-sonnet-5-5';
 // Without "user": the user's own ~/.claude settings must not reach the run.
 const SETTING_SOURCES = 'project,local';
 
