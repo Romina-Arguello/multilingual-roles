@@ -1,0 +1,76 @@
+// Tests for the runner: one eval run, from the test project to the saved results.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runOnce } from './runner.js';
+
+// Injected in place of the real claude: free, fast and deterministic.
+const FAKE_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
+};
+
+// Smallest case, shaped like the object loadCase returns: no fixture, one turn.
+const SINGLE_TURN_CASE = {
+  name: 's99-single-turn',
+  options: {},
+  prompt: 'Hola',
+  graders: [],
+  scaffoldScript: null,
+  followups: [],
+  gradersTurn2: [],
+};
+
+// UUID v4: 8-4-4-4-12 hexadecimal digits; the 13th digit (the version) is always 4.
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/**
+ * Runs a test body with a fresh results folder, deleted afterwards even if the test fails.
+ * @param {(resultsDir: string) => Promise<void>} callback - The test body.
+ */
+async function withResultsDir(callback) {
+  const resultsDir = await mkdtemp(join(tmpdir(), 'mr-results-'));
+  try {
+    await callback(resultsDir);
+  } finally {
+    await rm(resultsDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Parses a saved JSON Lines transcript.
+ * @param {string} text - Content of a .jsonl file.
+ * @returns {object[]}
+ */
+function parseJsonLines(text) {
+  return text
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line));
+}
+
+test('saves the turn 1 transcript and the run metadata', async () => {
+  await withResultsDir(async (resultsDir) => {
+    // run-1 does not exist yet: runOnce must create it.
+    const runDir = join(resultsDir, 'run-1');
+
+    await runOnce({ loadedCase: SINGLE_TURN_CASE, withSkill: false, runDir }, FAKE_CLAUDE);
+
+    const events = parseJsonLines(await readFile(join(runDir, 'turn-1.jsonl'), 'utf8'));
+    assert.equal(events.at(-1).type, 'result');
+
+    const meta = JSON.parse(await readFile(join(runDir, 'meta.json'), 'utf8'));
+    assert.equal(meta.case, 's99-single-turn');
+    assert.equal(meta.config, 'without_skill');
+    assert.match(meta.sessionId, UUID_V4);
+    assert.deepEqual(meta.turns, [{ turn: 1, exitCode: 0, timedOut: false }]);
+
+    // The session saved in meta.json is the one claude received.
+    const { args } = events.find((event) => event.type === 'fake_args');
+    const index = args.indexOf('--session-id');
+    assert.notEqual(index, -1, 'claude did not receive --session-id');
+    assert.equal(args[index + 1], meta.sessionId);
+  });
+});
