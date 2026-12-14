@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { createWorkspace } from './workspace.js';
 
@@ -24,5 +25,31 @@ test('creates a clean git repository with one initial commit', async () => {
     assert.equal(status, '');
   } finally {
     await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test('places the fixture files with place-files.sh and commits them', async () => {
+  // A fake case with the same place-files.sh as our real cases.
+  const caseRoot = await mkdtemp(join(tmpdir(), 'mr-case-'));
+  let workspace;
+  try {
+    await mkdir(join(caseRoot, 'files'));
+    await writeFile(join(caseRoot, 'files', 'hello.txt'), 'Bonjour');
+    const scaffoldScript = join(caseRoot, 'place-files.sh');
+    await writeFile(
+      scaffoldScript,
+      '#!/usr/bin/env bash\nset -eu\ncp -R "$(dirname "$0")/files/." .\n',
+    );
+
+    workspace = await createWorkspace({ scaffoldScript }, { withSkill: false });
+
+    assert.equal(await readFile(join(workspace, 'hello.txt'), 'utf8'), 'Bonjour');
+    // The fixture is part of the initial commit, not an untracked file.
+    const { stdout: status } = await run('git', ['status', '--porcelain'], { cwd: workspace });
+    assert.equal(status, '');
+  } finally {
+    await rm(caseRoot, { recursive: true, force: true });
+    // workspace is undefined if createWorkspace failed: nothing to delete then.
+    if (workspace) await rm(workspace, { recursive: true, force: true });
   }
 });

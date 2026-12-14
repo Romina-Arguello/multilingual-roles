@@ -23,8 +23,22 @@ const INITIAL_COMMIT_MESSAGE = 'chore: initial fixture';
  */
 export async function createWorkspace(loadedCase, options) {
   const workspace = await mkdtemp(join(tmpdir(), 'mr-run-'));
+  if (loadedCase.scaffoldScript !== null) {
+    await placeFixture(loadedCase.scaffoldScript, workspace);
+  }
   await initRepository(workspace);
   return workspace;
+}
+
+/**
+ * Runs the case's place-files.sh, which copies the fixture into the current folder.
+ * @param {string} scriptPath - Absolute path of place-files.sh.
+ * @param {string} workspace - Absolute path of the test project.
+ */
+async function placeFixture(scriptPath, workspace) {
+  // Unix tools such as dirname only split paths on "/": convert Windows "\".
+  const bashPath = scriptPath.replaceAll('\\', '/');
+  await run('bash', [bashPath], { cwd: workspace });
 }
 
 /**
