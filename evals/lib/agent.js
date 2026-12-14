@@ -8,8 +8,9 @@ const SETTING_SOURCES = 'project,local';
 
 /**
  * Runs the agent on one prompt, inside the test project.
- * @param {{ workspace: string, prompt: string, options?: object }} run - Where and what to run;
- *   options is the front matter of prompt.md.
+ * @param {{ workspace: string, prompt: string, options?: object, sessionId?: string,
+ *   resume?: boolean }} run - Where and what to run; options is the front matter of prompt.md;
+ *   sessionId names the session, resume continues it (turns 2 and later).
  * @param {{ command?: string, commandArgs?: string[] }} [launcher] - The program to start;
  *   the tests inject a fake claude here.
  * @returns {Promise<{ exitCode: number | null, timedOut: boolean, events: object[] }>}
@@ -26,6 +27,7 @@ export async function runAgent(run, launcher = {}) {
     '--output-format', 'stream-json',
     '--verbose',
     ...caseOptionArgs(run.options),
+    ...sessionArgs(run.sessionId, run.resume),
   ];
   // ?. (optional chaining): undefined instead of a TypeError when run.options is missing.
   const timeoutSeconds = run.options?.timeout_seconds;
@@ -57,6 +59,17 @@ function caseOptionArgs(options = {}) {
     args.push('--max-turns', String(options.max_turns));
   }
   return args;
+}
+
+/**
+ * Names the session on turn 1, or resumes it on the next turns.
+ * @param {string} [sessionId] - UUID of the session.
+ * @param {boolean} [resume] - True to continue an existing session.
+ * @returns {string[]}
+ */
+function sessionArgs(sessionId, resume = false) {
+  if (sessionId === undefined) return [];
+  return resume ? ['--resume', sessionId] : ['--session-id', sessionId];
 }
 
 /**

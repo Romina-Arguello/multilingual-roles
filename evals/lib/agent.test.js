@@ -80,3 +80,20 @@ test('stops claude when the case timeout is reached', { timeout: 10_000 }, async
     assert.equal(result.events[0].type, 'system');
   });
 });
+
+test('starts a named session on turn 1 and resumes it on the next turns', async () => {
+  await withWorkspace(async (workspace) => {
+    // The runner creates one id per run (crypto.randomUUID) and reuses it for every turn.
+    const sessionId = '0b9c6a3e-7f1d-4c2a-9e5b-1d2f3a4b5c6d';
+
+    const turn1 = await runAgent({ workspace, prompt: 'Hola', sessionId }, FAKE_CLAUDE);
+    const turn2 = await runAgent(
+      { workspace, prompt: 'Francés', sessionId, resume: true },
+      FAKE_CLAUDE,
+    );
+
+    const argsOf = (result) => result.events.find((event) => event.type === 'fake_args').args;
+    assert.deepEqual(argsOf(turn1).slice(-2), ['--session-id', sessionId]);
+    assert.deepEqual(argsOf(turn2).slice(-2), ['--resume', sessionId]);
+  });
+});
