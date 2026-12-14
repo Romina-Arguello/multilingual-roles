@@ -11,7 +11,7 @@ test('loads the name, options and prompt of a case', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mr-case-'));
   try {
     const caseDir = join(root, 's99-sample-case');
-        // A valid case always has a graders folder (empty here).
+    // A valid case always has a graders folder (empty here).
     await mkdir(join(caseDir, 'graders'), { recursive: true });
     await writeFile(join(caseDir, 'prompt.md'), '---\nmax_turns: 5\n---\n\nHola');
 
@@ -20,6 +20,7 @@ test('loads the name, options and prompt of a case', async () => {
     assert.equal(loaded.name, 's99-sample-case');
     assert.deepEqual(loaded.options, { max_turns: 5 });
     assert.equal(loaded.prompt, 'Hola');
+    assert.equal(loaded.scaffoldScript, null);
   } finally {
     // Always clean up, even if an assertion fails.
     await rm(root, { recursive: true, force: true });
@@ -50,6 +51,22 @@ test('loads the graders of turn 1, sorted by file name', async () => {
       { id: '01-first', options: { type: 'llm', weight: 1 }, text: 'First assertion.' },
       { id: '02-second', options: { type: 'llm', weight: 1 }, text: 'Second assertion.' },
     ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('points to place-files.sh when the case has a fixture', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mr-case-'));
+  try {
+    const caseDir = join(root, 's99-sample-case');
+    await mkdir(join(caseDir, 'graders'), { recursive: true });
+    await writeFile(join(caseDir, 'prompt.md'), 'Hola');
+    await writeFile(join(caseDir, 'place-files.sh'), 'cp -r files/. "$1"\n');
+
+    const loaded = await loadCase(caseDir);
+
+    assert.equal(loaded.scaffoldScript, join(caseDir, 'place-files.sh'));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

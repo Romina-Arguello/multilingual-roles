@@ -1,12 +1,14 @@
 // Loads one eval case folder into a plain object for the runner.
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { parseFrontMatter } from './front-matter.js';
+
+const SCAFFOLD_SCRIPT = 'place-files.sh';
 
 /**
  * Loads an eval case from its folder.
  * @param {string} caseDir - Absolute path of the case folder.
- * @returns {Promise<{ name: string, options: object, prompt: string, graders: object[] }>}
+ * @returns {Promise<{ name: string, options: object, prompt: string, graders: object[], scaffoldScript: string | null }>}
  */
 export async function loadCase(caseDir) {
   const promptText = await readFile(join(caseDir, 'prompt.md'), 'utf8');
@@ -17,6 +19,7 @@ export async function loadCase(caseDir) {
     options: data,
     prompt: body,
     graders: await loadGraders(join(caseDir, 'graders')),
+    scaffoldScript: await findScaffoldScript(caseDir),
   };
 }
 
@@ -38,4 +41,21 @@ async function loadGraders(gradersDir) {
     graders.push({ id: basename(fileName, '.md'), options: data, text: body });
   }
   return graders;
+}
+
+/**
+ * Returns the path of the fixture script, or null when the case has none.
+ * @param {string} caseDir - Absolute path of the case folder.
+ * @returns {Promise<string | null>}
+ */
+async function findScaffoldScript(caseDir) {
+  const scriptPath = join(caseDir, SCAFFOLD_SCRIPT);
+  try {
+    await access(scriptPath);
+    return scriptPath;
+  } catch (error) {
+    // Only "file not found" means "no fixture"; any other error is real.
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
 }
