@@ -21,6 +21,8 @@ test('loads the name, options and prompt of a case', async () => {
     assert.deepEqual(loaded.options, { max_turns: 5 });
     assert.equal(loaded.prompt, 'Hola');
     assert.equal(loaded.scaffoldScript, null);
+    assert.deepEqual(loaded.followups, []);
+    assert.deepEqual(loaded.gradersTurn2, []);
   } finally {
     // Always clean up, even if an assertion fails.
     await rm(root, { recursive: true, force: true });
@@ -67,6 +69,33 @@ test('points to place-files.sh when the case has a fixture', async () => {
     const loaded = await loadCase(caseDir);
 
     assert.equal(loaded.scaffoldScript, join(caseDir, 'place-files.sh'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('loads the follow-up turns and their graders', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mr-case-'));
+  try {
+    const caseDir = join(root, 's99-sample-case');
+    await mkdir(join(caseDir, 'graders'), { recursive: true });
+    await mkdir(join(caseDir, 'graders-turn2'));
+    await writeFile(join(caseDir, 'prompt.md'), 'Hola');
+    await writeFile(
+      join(caseDir, 'followups.md'),
+      '## Turn 2\n\nSí, en español.\n\n## Turn 3\n\nGracias.\n',
+    );
+    await writeFile(
+      join(caseDir, 'graders-turn2', '01-no-new-question.md'),
+      '---\ntype: llm\n---\n\nNo new role question.',
+    );
+
+    const loaded = await loadCase(caseDir);
+
+    assert.deepEqual(loaded.followups, ['Sí, en español.', 'Gracias.']);
+    assert.deepEqual(loaded.gradersTurn2, [
+      { id: '01-no-new-question', options: { type: 'llm' }, text: 'No new role question.' },
+    ]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
