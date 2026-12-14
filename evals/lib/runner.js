@@ -20,19 +20,27 @@ export async function runOnce(run, launcher = {}) {
   const sessionId = randomUUID();
 
   try {
-    const result = await runAgent(
-      { workspace, prompt: loadedCase.prompt, options: loadedCase.options, sessionId },
-      launcher,
-    );
-
     // recursive: creates the missing parent folders, and no error if runDir already exists.
     await mkdir(runDir, { recursive: true });
-    await writeFile(join(runDir, 'turn-1.jsonl'), toJsonLines(result.events));
+    // Turn 1 is the case prompt; the next turns are the answers written in advance.
+    const prompts = [loadedCase.prompt, ...loadedCase.followups];
+    const turns = [];
+    // One turn after the other (await inside the loop): each turn needs the previous one.
+    for (const [index, prompt] of prompts.entries()) {
+      const turn = index + 1;
+      const result = await runAgent(
+        { workspace, prompt, options: loadedCase.options, sessionId, resume: turn > 1 },
+        launcher,
+      );
+      await writeFile(join(runDir, `turn-${turn}.jsonl`), toJsonLines(result.events));
+      turns.push({ turn, exitCode: result.exitCode, timedOut: result.timedOut });
+    }
+
     const meta = {
       case: loadedCase.name,
       config: withSkill ? 'with_skill' : 'without_skill',
       sessionId,
-      turns: [{ turn: 1, exitCode: result.exitCode, timedOut: result.timedOut }],
+      turns,
     };
     // null, 2: indented with 2 spaces, readable by a human.
     await writeFile(join(runDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);

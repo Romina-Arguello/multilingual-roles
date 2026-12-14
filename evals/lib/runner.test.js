@@ -90,3 +90,33 @@ test('copies the final project with its Git history and deletes the temp workspa
     await assert.rejects(access(workspace), { code: 'ENOENT' });
   });
 });
+
+test('sends each follow-up turn in the same session and workspace', async () => {
+  await withResultsDir(async (resultsDir) => {
+    const runDir = join(resultsDir, 'run-1');
+    // Object spread: a copy of the single-turn case, with two properties replaced.
+    const twoTurnCase = {
+      ...SINGLE_TURN_CASE,
+      name: 's99-two-turns',
+      followups: ['Español, y el público es francés de Francia.'],
+    };
+
+    const meta = await runOnce({ loadedCase: twoTurnCase, withSkill: false, runDir }, FAKE_CLAUDE);
+
+    assert.deepEqual(meta.turns, [
+      { turn: 1, exitCode: 0, timedOut: false },
+      { turn: 2, exitCode: 0, timedOut: false },
+    ]);
+    const turn1 = parseJsonLines(await readFile(join(runDir, 'turn-1.jsonl'), 'utf8'));
+    const turn2 = parseJsonLines(await readFile(join(runDir, 'turn-2.jsonl'), 'utf8'));
+
+    const { args } = turn2.find((event) => event.type === 'fake_args');
+    assert.equal(args[args.indexOf('-p') + 1], 'Español, y el público es francés de Francia.');
+    assert.equal(args[args.indexOf('--resume') + 1], meta.sessionId);
+    assert.equal(args.includes('--session-id'), false, 'turn 2 must resume, not start a session');
+
+    // Same test project for both turns: turn 2 sees the files of turn 1.
+    const cwdOf = (events) => events.find((event) => event.type === 'system').cwd;
+    assert.equal(cwdOf(turn2), cwdOf(turn1));
+  });
+});
