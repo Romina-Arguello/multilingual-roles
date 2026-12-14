@@ -1,5 +1,8 @@
 // Launches Claude Code headless (claude -p) for one eval run.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
 
 // Full model name, not an alias: an alias such as "sonnet" can change target.
 // Exported: the runner records it with every result (reproducibility).
@@ -15,7 +18,8 @@ const SETTING_SOURCES = 'project,local';
  * @param {{ command?: string, commandArgs?: string[] }} [launcher] - The program to start;
  *   the tests inject a fake claude here.
  * @returns {Promise<{ exitCode: number | null, timedOut: boolean, events: object[] }>}
- *   Exit code (null when the process was stopped), timeout flag and stream-json events.
+ *   Exit code (after a stop: null on macOS/Linux, 1 on Windows; check timedOut first),
+ *   timeout flag and stream-json events.
  */
 export async function runAgent(run, launcher = {}) {
   const { command = 'claude', commandArgs = [] } = launcher;
@@ -87,16 +91,22 @@ function spawnAndCollect(command, args, cwd, timeoutMs) {
       cwd,
       // stdin ignored: claude -p must not wait for input; stderr shown in our console.
       stdio: ['ignore', 'pipe', 'inherit'],
+      // macOS/Linux: claude leads a new process group, so we can stop it with its children.
+      // Not on Windows, where detached would open a separate console: taskkill is used there.
+      detached: process.platform !== 'win32',
     });
     let stdout = '';
     let timedOut = false;
+    // The stop in progress, if any: "close" waits for it before returning.
+    let stopping = null;
     const timer =
       timeoutMs === undefined
         ? null
         : setTimeout(() => {
             timedOut = true;
-            // Asks the program to stop; "close" is emitted once it has ended.
-            child.kill();
+            // The whole tree: a child left running (the Bash tool) would lock the workspace.
+            // If it fails (for example, already ended), we fall back to the simple stop.
+            stopping = stopProcessTree(child).catch(() => child.kill());
           }, timeoutMs);
     child.stdout.setEncoding('utf8');
     // The output arrives in chunks: we join them as they come.
@@ -110,11 +120,30 @@ function spawnAndCollect(command, args, cwd, timeoutMs) {
     });
     // "close": the program has ended and its output streams are closed.
     // clearTimeout: a pending timer would keep our own process alive.
-    child.on('close', (exitCode) => {
+    child.on('close', async (exitCode) => {
       clearTimeout(timer);
+      // On Windows, claude can end before taskkill has stopped its children: we wait.
+      // await null (no stop) continues at once.
+      await stopping;
       resolve({ exitCode, stdout, timedOut });
     });
   });
+}
+
+/**
+ * Stops a process and every process it started.
+ * @param {import('node:child_process').ChildProcess} child - The process started by spawn.
+ * @returns {Promise<void>} Fulfilled once the stop is done.
+ */
+async function stopProcessTree(child) {
+  if (process.platform === 'win32') {
+    // /T (tree): the process and all its descendants; /F: forced, without asking.
+    await run('taskkill', ['/PID', String(child.pid), '/T', '/F']);
+  } else {
+    // Negative pid: the signal goes to the whole process group (see detached above).
+    // SIGKILL cannot be ignored, like /F on Windows.
+    process.kill(-child.pid, 'SIGKILL');
+  }
 }
 
 /**

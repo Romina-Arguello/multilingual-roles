@@ -22,7 +22,9 @@ async function withWorkspace(callback) {
   try {
     await callback(workspace);
   } finally {
-    await rm(workspace, { recursive: true, force: true });
+    // maxRetries: on Windows a folder can stay locked a few ms after a process ends
+    // (EBUSY); Node then retries, waiting retryDelay ms longer each time.
+    await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 
@@ -95,5 +97,62 @@ test('starts a named session on turn 1 and resumes it on the next turns', async 
     const argsOf = (result) => result.events.find((event) => event.type === 'fake_args').args;
     assert.deepEqual(argsOf(turn1).slice(-2), ['--session-id', sessionId]);
     assert.deepEqual(argsOf(turn2).slice(-2), ['--resume', sessionId]);
+  });
+});
+
+/**
+ * Tells whether a process exists, without stopping it.
+ * @param {number} pid - Process id.
+ * @returns {boolean}
+ */
+function isRunning(pid) {
+  try {
+    // Signal 0 sends nothing: it only checks that the process exists.
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // ESRCH: "no such process".
+    if (error.code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+/**
+ * Waits until a process has ended, checking every 50 ms.
+ * @param {number} pid - Process id.
+ * @param {number} limitMs - Longest wait, in milliseconds.
+ * @returns {Promise<boolean>} True if the process ended within the limit.
+ */
+async function endsWithin(pid, limitMs) {
+  const deadline = performance.now() + limitMs;
+  while (performance.now() < deadline) {
+    if (!isRunning(pid)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return !isRunning(pid);
+}
+
+test('stops the child processes of claude too when the timeout is reached', { timeout: 10_000 }, async () => {
+  await withWorkspace(async (workspace) => {
+    const treeClaude = {
+      command: process.execPath,
+      commandArgs: [join(import.meta.dirname, 'test-doubles', 'tree-claude.js')],
+    };
+
+    const result = await runAgent({ workspace, prompt: 'Hola', options: { timeout_seconds: 1 } }, treeClaude);
+
+    const { pid } = result.events.find((event) => event.type === 'fake_child');
+    try {
+      assert.equal(result.timedOut, true);
+      // An orphan keeps running and locks the workspace folder on Windows (EBUSY).
+      assert.equal(await endsWithin(pid, 2000), true, `child process ${pid} is still running`);
+    } finally {
+      // If the test fails, we do not leave the orphan behind. We wait for its end:
+      // until then it locks the workspace folder, and withWorkspace could not delete it.
+      if (isRunning(pid)) {
+        process.kill(pid);
+        await endsWithin(pid, 2000);
+      }
+    }
   });
 });
