@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MODEL, runAgent } from './agent.js';
+import { projectChanges } from './git-project.js';
 import { createWorkspace } from './workspace.js';
 
 /**
@@ -37,7 +38,10 @@ export async function runOnce(run, launcher = {}) {
         launcher,
       );
       await writeFile(join(runDir, `turn-${turn}.jsonl`), toJsonLines(result.events));
-      turns.push({ turn, exitCode: result.exitCode, timedOut: result.timedOut });
+      // Snapshot of the project at the end of this turn: the graders can then check
+      // what each turn did (e.g. S02: no file before the user answers the question).
+      const changes = await projectChanges(workspace);
+      turns.push({ turn, exitCode: result.exitCode, timedOut: result.timedOut, changes });
       // A next turn would answer a conversation that broke: we would measure the runner,
       // not the skill. timedOut is checked explicitly, even if exitCode is then null.
       const failed = result.timedOut || result.exitCode !== 0;
