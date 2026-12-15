@@ -3,6 +3,7 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { assertionKey } from './grader-reply.js';
 
 const DELEGATED_EVIDENCE = 'No script: left to the LLM grader.';
 const CHECKS_FILE = 'checks.js';
@@ -127,4 +128,26 @@ async function gradeAssertion(grader, turn, check, run) {
   // as a clue. Strict === null: false is a real verdict, not "undecided".
   const source = passed === null ? 'llm' : 'script';
   return { ...base, passed, evidence, source };
+}
+
+/**
+ * Merges the script results and the grader verdicts into the expectations of grading.json.
+ * A verdict decided by the script (true or false) is final; the grader fills the nulls.
+ * @param {{ scriptResults: { id: string, turn: number, text: string, passed: boolean | null,
+ *   evidence: string }[], reply: { verdicts: { id: string, turn: number, passed: boolean,
+ *   evidence: string }[] } }} params
+ *   scriptResults: from gradeRun; reply: from parseGraderReply, which already checked
+ *   that it grades each null of scriptResults exactly once.
+ * @returns {{ expectations: { text: string, passed: boolean, evidence: string }[] }}
+ *   In the order of scriptResults (the order of the graders), whatever the grader's order.
+ */
+export function mergeGrading({ scriptResults, reply }) {
+  // Map: find a verdict by its key, not by its position in the reply.
+  const verdicts = new Map(reply.verdicts.map((verdict) => [assertionKey(verdict), verdict]));
+
+  const expectations = scriptResults.map((result) => {
+    const final = result.passed === null ? verdicts.get(assertionKey(result)) : result;
+    return { text: result.text, passed: final.passed, evidence: final.evidence };
+  });
+  return { expectations };
 }

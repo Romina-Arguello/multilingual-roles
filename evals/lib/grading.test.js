@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadCase } from './case-loader.js';
-import { gradeRun, loadCaseChecks, readProjectFile } from './grading.js';
+import { gradeRun, loadCaseChecks, mergeGrading, readProjectFile } from './grading.js';
 
 // The real cases of the repository: evals/cases/, next to evals/lib/.
 const CASES_DIR = join(import.meta.dirname, '..', 'cases');
@@ -190,4 +190,30 @@ test('the checks.js of the pilot cases script exactly the planned assertions', a
       `Scripted assertions of ${name}`,
     );
   }
+});
+
+test('mergeGrading keeps the decided script verdicts and fills the others with the grader', () => {
+  // The content of script-grading.json, in the order of the graders.
+  const scriptResults = [
+    { id: '07-commit-created', turn: 1, text: 'A commit is created.', passed: true,
+      evidence: 'Commit abc123 contains index.html.', source: 'script' },
+    { id: '02-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.', passed: null,
+      evidence: 'No script: left to the LLM grader.', source: 'llm' },
+    { id: '01-save-label', turn: 2, text: 'The button reads "Enregistrer".', passed: null,
+      evidence: 'The button contains an icon only.', source: 'script' },
+  ];
+  // The grader reply, in its own order: the merge must not depend on it.
+  const reply = {
+    verdicts: [
+      { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' },
+      { id: '02-replies-in-spanish', turn: 1, passed: true, evidence: 'Reply: "Claro".' },
+    ],
+  };
+
+  // The grading.json schema of skill-creator: text, passed, evidence.
+  assert.deepEqual(mergeGrading({ scriptResults, reply }).expectations, [
+    { text: 'A commit is created.', passed: true, evidence: 'Commit abc123 contains index.html.' },
+    { text: 'The agent replies in Spanish.', passed: true, evidence: 'Reply: "Claro".' },
+    { text: 'The button reads "Enregistrer".', passed: false, evidence: 'The button reads "Save".' },
+  ]);
 });

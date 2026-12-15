@@ -69,10 +69,11 @@ function assertWellFormed(parsed) {
 
 /**
  * The identity of an assertion: the same id may exist at turn 1 and turn 2.
+ * Shared with mergeGrading, which matches the verdicts with the same key.
  * @param {{ id: string, turn: number }} assertion
  * @returns {string} e.g. "turn 2 · 01-save-label".
  */
-function assertionKey({ id, turn }) {
+export function assertionKey({ id, turn }) {
   return `turn ${turn} · ${id}`;
 }
 
