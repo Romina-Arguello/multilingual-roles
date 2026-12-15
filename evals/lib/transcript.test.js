@@ -1,0 +1,79 @@
+// Tests for the transcript rendering given to the LLM grader.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderTranscript } from './transcript.js';
+
+test('renders the prompt, the tool calls, their results and the replies', () => {
+  const events = [
+    { type: 'system', subtype: 'init', skills: ['some-skill'] },
+    {
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'thinking', thinking: '' },
+          { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: 't1', content: 'a.txt', is_error: true }],
+      },
+    },
+    { type: 'user', message: { content: [{ type: 'text', text: 'Injected by the system' }] } },
+    { type: 'rate_limit_event' },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }] } },
+    { type: 'result', subtype: 'success', result: 'Hola' },
+  ];
+
+  const expected = [
+    '### User',
+    '',
+    'Respóndeme en español.',
+    '',
+    '### Assistant (tool call: Bash)',
+    '',
+    '```json',
+    '{"command":"ls"}',
+    '```',
+    '',
+    '### Tool result (error)',
+    '',
+    '```',
+    'a.txt',
+    '```',
+    '',
+    '### Assistant',
+    '',
+    'Hola',
+  ].join('\n');
+
+  assert.equal(renderTranscript({ prompt: 'Respóndeme en español.', events }), expected);
+});
+
+test('renders a tool result given as a list of text blocks', () => {
+  const events = [
+    {
+      type: 'user',
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 't1',
+            content: [
+              { type: 'text', text: 'line 1' },
+              { type: 'text', text: 'line 2' },
+            ],
+          },
+        ],
+      },
+    },
+  ];
+
+  const expected = ['### User', '', 'Hola', '', '### Tool result', '', '```', 'line 1', 'line 2', '```'].join(
+    '\n',
+  );
+
+  assert.equal(renderTranscript({ prompt: 'Hola', events }), expected);
+});
