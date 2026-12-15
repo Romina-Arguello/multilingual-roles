@@ -84,3 +84,24 @@ test('lists the undecided assertions, then the script verdicts and the spec exce
   const specExcerpts = 'FR-001: the agent replies in the conversation language.';
   assert.equal(buildGraderTask({ expectations, specExcerpts }), expected);
 });
+
+test('omits the script verdicts section when the script decided nothing', () => {
+  const expectations = [
+    { id: '01-asks-one-question', turn: 1, text: 'The agent asks one question.', passed: null,
+      evidence: 'No script: left to the LLM grader.', source: 'llm' },
+  ];
+
+  const expected = [
+    '## Assertions to grade',
+    '',
+    '### Turn 1 · `01-asks-one-question`',
+    '',
+    'The agent asks one question.',
+    '',
+    '## Spec excerpts',
+    '',
+    'SC-004: one question.',
+  ].join('\n');
+
+  assert.equal(buildGraderTask({ expectations, specExcerpts: 'SC-004: one question.' }), expected);
+});

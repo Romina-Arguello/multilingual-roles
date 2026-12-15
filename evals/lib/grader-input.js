@@ -42,8 +42,10 @@ export function buildGraderTask({ expectations, specExcerpts }) {
   return [
     '## Assertions to grade',
     ...toGrade,
-    '## Already decided by scripts (for information, do not grade)',
-    decided.join('\n'),
+    // No empty section: a title with nothing under it is noise for the grader.
+    ...(decided.length > 0
+      ? ['## Already decided by scripts (for information, do not grade)', decided.join('\n')]
+      : []),
     '## Spec excerpts',
     specExcerpts,
   ].join('\n\n');
