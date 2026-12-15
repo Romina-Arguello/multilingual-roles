@@ -1,7 +1,7 @@
 // Tests for the launcher of the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gradeWithLlm, runGrader } from './grader.js';
@@ -135,4 +135,47 @@ test('grades the undecided assertions with the LLM grader and merges the verdict
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+/**
+ * Runs a test body with a one-turn run folder, as runOnce saves it, deleted afterwards.
+ * @param {(runDir: string) => Promise<void>} callback - The test body.
+ */
+async function withOneTurnRun(callback) {
+  const root = await mkdtemp(join(tmpdir(), 'mr-llm-grade-'));
+  try {
+    const runDir = join(root, 'run-1');
+    const turns = [{ turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } }];
+    const event = { type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }] } };
+    await mkdir(join(runDir, 'project'), { recursive: true });
+    await writeFile(join(runDir, 'project', 'index.html'), '<form></form>');
+    await writeFile(join(runDir, 'meta.json'), JSON.stringify({ turns }));
+    await writeFile(join(runDir, 'turn-1.jsonl'), `${JSON.stringify(event)}\n`);
+    await callback(runDir);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('deletes the grader folder after grading', async () => {
+  await withOneTurnRun(async (runDir) => {
+    const { events } = await gradeWithLlm(
+      {
+        loadedCase: { prompt: 'Crea un formulario', followups: [] },
+        runDir,
+        scriptResults: [
+          { id: '01-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.',
+            passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm' },
+        ],
+        specExcerpts: '### FR-002 ...',
+        prompt: PROMPT,
+      },
+      GRADING_CLAUDE,
+    );
+
+    // The fake grader reports its working folder: the mr-grade-xxxxxx folder.
+    const { cwd: graderDir } = events.find((event) => event.type === 'system');
+    // access rejects with ENOENT when the path does not exist.
+    await assert.rejects(access(graderDir), { code: 'ENOENT' });
+  });
 });

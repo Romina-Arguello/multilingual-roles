@@ -1,4 +1,5 @@
 // Launches the LLM grader: a claude -p session in its own blind folder.
+import { rm } from 'node:fs/promises';
 import { runAgent } from './agent.js';
 import { prepareGraderFolder } from './grader-input.js';
 import { parseGraderReply } from './grader-reply.js';
@@ -77,7 +78,13 @@ export async function gradeWithLlm(
     expectations: scriptResults,
     specExcerpts,
   });
-  const { text, events } = await runGrader({ graderDir, prompt }, launcher);
-  const reply = parseGraderReply(text, toGrade);
-  return { grading: mergeGrading({ scriptResults, reply }), events };
+  try {
+    const { text, events } = await runGrader({ graderDir, prompt }, launcher);
+    const reply = parseGraderReply(text, toGrade);
+    return { grading: mergeGrading({ scriptResults, reply }), events };
+  } finally {
+    // finally: deleted even when the grader fails or its reply is malformed.
+    // maxRetries: on Windows a folder can stay locked a few ms after a process ends.
+    await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
