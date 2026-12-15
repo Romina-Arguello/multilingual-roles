@@ -10,10 +10,13 @@ const JSON_BLOCK = /```json\s*([\s\S]*?)```/;
  * @returns {{ verdicts: { id: string, turn: number, passed: boolean, evidence: string }[],
  *   eval_feedback?: string }} The parsed json block.
  * @throws {Error} If the reply has no ```json block, if the block is not valid JSON, or if
- *   the verdicts do not match the asked assertions (missing, duplicate or unknown).
+ *   a verdict is malformed, or if the verdicts do not match the asked assertions
+ *   (missing, duplicate or unknown).
  */
 export function parseGraderReply(reply, toGrade) {
   const parsed = parseJsonBlock(reply);
+  // Validate at the boundary: after this, the rest of the code can trust the verdicts.
+  assertWellFormed(parsed);
   assertMatchesAsked(parsed.verdicts, toGrade);
   return parsed;
 }
@@ -36,6 +39,31 @@ function parseJsonBlock(reply) {
     throw new Error(`The json block of the grader reply is not valid JSON: ${error.message}`, {
       cause: error,
     });
+  }
+}
+
+/**
+ * Checks the types of the grader's answer. passed is a strict boolean: the grader
+ * decides what the script left undecided, so it may not answer null itself.
+ * @param {unknown} parsed - The parsed json block.
+ * @throws {Error} On the first malformed verdict.
+ */
+function assertWellFormed(parsed) {
+  // ?. : the block may hold null or a number, which have no verdicts property.
+  if (!Array.isArray(parsed?.verdicts)) {
+    throw new Error('The grader reply has no verdicts array.');
+  }
+  for (const verdict of parsed.verdicts) {
+    const { id, turn, passed, evidence } = verdict ?? {};
+    if (typeof id !== 'string' || !Number.isInteger(turn)) {
+      throw new Error(`A verdict has no string id or no integer turn: ${JSON.stringify(verdict)}`);
+    }
+    if (typeof passed !== 'boolean') {
+      throw new Error(`The verdict for ${assertionKey(verdict)} has no boolean passed.`);
+    }
+    if (typeof evidence !== 'string' || evidence.trim() === '') {
+      throw new Error(`The verdict for ${assertionKey(verdict)} has no evidence.`);
+    }
   }
 }
 

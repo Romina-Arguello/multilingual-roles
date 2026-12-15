@@ -84,3 +84,30 @@ test('rejects verdicts that do not match the asked assertions', () => {
     /The grader graded an assertion that was not asked: turn 1 · 01-save-label/,
   );
 });
+
+test('rejects malformed verdicts', () => {
+  // No verdicts array at all.
+  assert.throws(
+    () => parseGraderReply(['```json', '{ "verdict": [] }', '```'].join('\n'), TO_GRADE),
+    /The grader reply has no verdicts array/,
+  );
+  // A turn written as text: "2" is not 2, even if it would print the same.
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, { ...LABEL, turn: '2' }]), TO_GRADE),
+    /A verdict has no string id or no integer turn/,
+  );
+  // passed must be a strict boolean: no "true", no null (undecided is the script's job).
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, { ...LABEL, passed: 'false' }]), TO_GRADE),
+    /The verdict for turn 2 · 01-save-label has no boolean passed/,
+  );
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, { ...LABEL, passed: null }]), TO_GRADE),
+    /The verdict for turn 2 · 01-save-label has no boolean passed/,
+  );
+  // PASS only with proof: blank evidence is no evidence.
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, { ...LABEL, evidence: '   ' }]), TO_GRADE),
+    /The verdict for turn 2 · 01-save-label has no evidence/,
+  );
+});
