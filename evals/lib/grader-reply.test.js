@@ -32,7 +32,7 @@ test('reads the verdicts from the json block of the reply', () => {
     '    { "id": "02-replies-in-spanish", "turn": 1, "passed": true, "evidence": "Reply: \\"Claro, aquí está\\"." },',
     '    { "id": "01-save-label", "turn": 2, "passed": false, "evidence": "The button reads \\"Save\\"." }',
     '  ],',
-    '  "eval_feedback": "Assertion 01 could also check the title."',
+    '  "eval_feedback": { "suggestions": [], "overall": "Assertion 01 could also check the title." }',
     '}',
     '```',
   ].join('\n');
@@ -42,7 +42,7 @@ test('reads the verdicts from the json block of the reply', () => {
       { id: '02-replies-in-spanish', turn: 1, passed: true, evidence: 'Reply: "Claro, aquí está".' },
       { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' },
     ],
-    eval_feedback: 'Assertion 01 could also check the title.',
+    eval_feedback: { suggestions: [], overall: 'Assertion 01 could also check the title.' },
   });
 });
 

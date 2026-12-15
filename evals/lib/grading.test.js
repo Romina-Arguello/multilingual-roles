@@ -192,28 +192,49 @@ test('the checks.js of the pilot cases script exactly the planned assertions', a
   }
 });
 
+// The content of script-grading.json, in the order of the graders.
+const SCRIPT_RESULTS = [
+  { id: '07-commit-created', turn: 1, text: 'A commit is created.', passed: true,
+    evidence: 'Commit abc123 contains index.html.', source: 'script' },
+  { id: '02-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.', passed: null,
+    evidence: 'No script: left to the LLM grader.', source: 'llm' },
+  { id: '01-save-label', turn: 2, text: 'The button reads "Enregistrer".', passed: null,
+    evidence: 'The button contains an icon only.', source: 'script' },
+];
+// The grader verdicts, in their own order: the merge must not depend on it.
+const VERDICTS = [
+  { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' },
+  { id: '02-replies-in-spanish', turn: 1, passed: true, evidence: 'Reply: "Claro".' },
+];
+
 test('mergeGrading keeps the decided script verdicts and fills the others with the grader', () => {
-  // The content of script-grading.json, in the order of the graders.
-  const scriptResults = [
-    { id: '07-commit-created', turn: 1, text: 'A commit is created.', passed: true,
-      evidence: 'Commit abc123 contains index.html.', source: 'script' },
-    { id: '02-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.', passed: null,
-      evidence: 'No script: left to the LLM grader.', source: 'llm' },
-    { id: '01-save-label', turn: 2, text: 'The button reads "Enregistrer".', passed: null,
-      evidence: 'The button contains an icon only.', source: 'script' },
-  ];
-  // The grader reply, in its own order: the merge must not depend on it.
-  const reply = {
-    verdicts: [
-      { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' },
-      { id: '02-replies-in-spanish', turn: 1, passed: true, evidence: 'Reply: "Claro".' },
-    ],
-  };
+  const reply = { verdicts: VERDICTS };
 
   // The grading.json schema of skill-creator: text, passed, evidence.
-  assert.deepEqual(mergeGrading({ scriptResults, reply }).expectations, [
+  assert.deepEqual(mergeGrading({ scriptResults: SCRIPT_RESULTS, reply }).expectations, [
     { text: 'A commit is created.', passed: true, evidence: 'Commit abc123 contains index.html.' },
     { text: 'The agent replies in Spanish.', passed: true, evidence: 'Reply: "Claro".' },
     { text: 'The button reads "Enregistrer".', passed: false, evidence: 'The button reads "Save".' },
   ]);
+});
+
+test('mergeGrading adds the summary, and the eval feedback only when the grader gave one', () => {
+  // The eval_feedback shape of the skill-creator schema: suggestions and an overall note.
+  const feedback = {
+    suggestions: [
+      { assertion: 'The agent replies in Spanish.', reason: 'Code keywords are not Spanish words.' },
+    ],
+    overall: 'The language assertions are clear.',
+  };
+  const withFeedback = mergeGrading({
+    scriptResults: SCRIPT_RESULTS,
+    reply: { verdicts: VERDICTS, eval_feedback: feedback },
+  });
+  // 2 passed out of 3: pass_rate rounded to two decimals, as in the skill-creator schema.
+  assert.deepEqual(withFeedback.summary, { passed: 2, failed: 1, total: 3, pass_rate: 0.67 });
+  assert.deepEqual(withFeedback.eval_feedback, feedback);
+
+  // Optional field: absent rather than undefined or empty.
+  const withoutFeedback = mergeGrading({ scriptResults: SCRIPT_RESULTS, reply: { verdicts: VERDICTS } });
+  assert.equal('eval_feedback' in withoutFeedback, false);
 });

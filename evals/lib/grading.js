@@ -135,11 +135,13 @@ async function gradeAssertion(grader, turn, check, run) {
  * A verdict decided by the script (true or false) is final; the grader fills the nulls.
  * @param {{ scriptResults: { id: string, turn: number, text: string, passed: boolean | null,
  *   evidence: string }[], reply: { verdicts: { id: string, turn: number, passed: boolean,
- *   evidence: string }[] } }} params
+ *   evidence: string }[], eval_feedback?: object } }} params
  *   scriptResults: from gradeRun; reply: from parseGraderReply, which already checked
  *   that it grades each null of scriptResults exactly once.
- * @returns {{ expectations: { text: string, passed: boolean, evidence: string }[] }}
- *   In the order of scriptResults (the order of the graders), whatever the grader's order.
+ * @returns {{ expectations: { text: string, passed: boolean, evidence: string }[],
+ *   summary: { passed: number, failed: number, total: number, pass_rate: number },
+ *   eval_feedback?: object }} The content of grading.json. expectations follow the order
+ *   of scriptResults (the order of the graders), whatever the grader's order.
  */
 export function mergeGrading({ scriptResults, reply }) {
   // Map: find a verdict by its key, not by its position in the reply.
@@ -149,5 +151,20 @@ export function mergeGrading({ scriptResults, reply }) {
     const final = result.passed === null ? verdicts.get(assertionKey(result)) : result;
     return { text: result.text, passed: final.passed, evidence: final.evidence };
   });
-  return { expectations };
+
+  // Counted by Node, not by the grader: an LLM can miscount.
+  const passed = expectations.filter((expectation) => expectation.passed).length;
+  const total = expectations.length;
+  const summary = {
+    passed,
+    failed: total - passed,
+    total,
+    // A fraction rounded to two decimals (0.67), as in the skill-creator schema.
+    pass_rate: Math.round((passed / total) * 100) / 100,
+  };
+
+  // Optional: present only when the grader raised something about the evals.
+  return reply.eval_feedback === undefined
+    ? { expectations, summary }
+    : { expectations, summary, eval_feedback: reply.eval_feedback };
 }
