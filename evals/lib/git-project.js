@@ -1,7 +1,7 @@
 // Reads the Git state of one test project: shared by the runner (snapshots after each
 // turn) and the deterministic checks (verdicts).
 import { execFile } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -14,8 +14,11 @@ const run = promisify(execFile);
  * @returns {(args: string[]) => Promise<{ stdout: string, stderr: string }>}
  */
 export function gitIn(projectDir) {
-  const location = [`--git-dir=${join(projectDir, '.git')}`, `--work-tree=${projectDir}`];
-  return (args) => run('git', [...location, ...args], { cwd: projectDir });
+  // resolve: an absolute path. A relative one would be applied twice: Git starts in cwd,
+  // then reads --git-dir from there ("project/results/.../project/.git").
+  const absoluteDir = resolve(projectDir);
+  const location = [`--git-dir=${join(absoluteDir, '.git')}`, `--work-tree=${absoluteDir}`];
+  return (args) => run('git', [...location, ...args], { cwd: absoluteDir });
 }
 
 /**

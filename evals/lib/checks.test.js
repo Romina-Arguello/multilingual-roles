@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import {
   buttonLabelIs, newCommitContains, noChangeAfterTurn, noProjectChange,
@@ -205,4 +205,15 @@ test('buttonLabelIs stays undecided when a human would hesitate', () => {
   assert.equal(buttonLabelIs('<button>ENREGISTRER</button>', 'Enregistrer').passed, null);
   // No button at all (a text field is not a button): the button may be built another way.
   assert.equal(buttonLabelIs('<input type="text" value="Nom">', 'Enregistrer').passed, null);
+});
+
+test('noProjectChange accepts a project path relative to the current folder', async () => {
+  await withProject(async (projectDir) => {
+    // What grade.js receives from the command line: "results\...\project", not "C:\...".
+    const relativeDir = relative(process.cwd(), projectDir);
+
+    const result = await noProjectChange(relativeDir);
+
+    assert.equal(result.passed, true);
+  });
 });
