@@ -1,40 +1,93 @@
-// Entry point of the script grader: node grade.js <results folder of one launch>
-// For each run-N folder, runs the deterministic checks of its case and writes
-// script-grading.json. Assertions with passed: null are left to the LLM grader.
-import { readdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+// Entry point of the grader: node grade.js <results folder of one launch> [options]
+// For each run-N folder: runs the deterministic checks of its case (script-grading.json),
+// then asks the LLM grader to decide the assertions left at null (grading.json).
+// --script-only: scripts only, no LLM grader, no quota spent.
+// --grader-command <file.js>: runs this file with node instead of claude (trials with a fake).
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { loadCase } from './lib/case-loader.js';
+import { gradeWithLlm } from './lib/grader.js';
 import { gradeRun, loadCaseChecks } from './lib/grading.js';
+import { excerptsFromRefs } from './lib/spec-excerpts.js';
 
 const CASES_DIR = join(import.meta.dirname, 'cases');
-const OUTPUT_FILE = 'script-grading.json';
+const INSTRUCTIONS_FILE = join(import.meta.dirname, 'grader', 'instructions.md');
+const SPEC_FILE = join(import.meta.dirname, '..', 'docs', 'spec.md');
+const SPEC_REFS_FILE = 'spec-refs.txt';
+const SCRIPT_OUTPUT = 'script-grading.json';
+const GRADING_OUTPUT = 'grading.json';
+const GRADER_TRANSCRIPT = 'grader-transcript.jsonl';
+const USAGE =
+  'Usage: node grade.js <results folder> [--script-only] [--grader-command <file.js>], ' +
+  'e.g. results/2026-12-15T10-00-00';
 
 /**
  * Grades every run of one launch folder, one run at a time.
  * @param {string[]} args - The words after "node grade.js".
  */
 async function main(args) {
-  if (args.length !== 1) {
-    throw new Error('Usage: node grade.js <results folder>, e.g. results/2026-12-15T10-00-00');
-  }
-  const [resultsDir] = args;
+  const { resultsDir, scriptOnly, graderCommand } = parseGradeArgs(args);
+  // null: no LLM grader. Otherwise the inputs shared by every run, read once.
+  const llm = scriptOnly
+    ? null
+    : {
+        prompt: await readFile(INSTRUCTIONS_FILE, 'utf8'),
+        spec: await readFile(SPEC_FILE, 'utf8'),
+        launcher: toLauncher(graderCommand),
+      };
   // Map: one loaded case per case name, so a case is loaded once for all its runs.
   const loadedCases = new Map();
   let failures = 0;
 
   for (const { caseName, runDir } of await listRuns(resultsDir)) {
     try {
-      const results = await gradeOne(caseName, runDir, loadedCases);
-      // null, 2: indented JSON, readable by a human and in a Git diff.
-      await writeFile(join(runDir, OUTPUT_FILE), `${JSON.stringify({ expectations: results }, null, 2)}\n`);
-      console.log(`${runDir}\n  ${summarize(results)}`);
+      const line = await gradeOne(caseName, runDir, loadedCases, llm);
+      console.log(`${runDir}\n  ${line}`);
     } catch (error) {
-      // One broken run (e.g. an old meta.json) must not stop the others: report and go on.
+      // One broken run (e.g. a malformed grader reply) must not stop the others.
       failures += 1;
       console.error(`${runDir}\n  ERROR: ${error.message}`);
     }
   }
   if (failures > 0) process.exitCode = 1;
+}
+
+/**
+ * Reads the command line of grade.js.
+ * @param {string[]} args
+ * @returns {{ resultsDir: string, scriptOnly: boolean, graderCommand: string | undefined }}
+ * @throws {Error} On an unknown option (strict) or without exactly one results folder.
+ */
+function parseGradeArgs(args) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      'script-only': { type: 'boolean', default: false },
+      'grader-command': { type: 'string' },
+    },
+  });
+  if (positionals.length !== 1) {
+    throw new Error(USAGE);
+  }
+  return {
+    resultsDir: positionals[0],
+    scriptOnly: values['script-only'],
+    graderCommand: values['grader-command'],
+  };
+}
+
+/**
+ * The launcher given to gradeWithLlm: the real claude by default, or a node script.
+ * @param {string | undefined} graderCommand
+ * @returns {{ command?: string, commandArgs?: string[] }}
+ */
+function toLauncher(graderCommand) {
+  if (graderCommand === undefined) return {};
+  // resolve: the grader runs in its mr-grade-xxxxxx folder, where a relative path breaks.
+  return { command: process.execPath, commandArgs: [resolve(graderCommand)] };
 }
 
 /**
@@ -65,20 +118,61 @@ async function subfolders(dir) {
 }
 
 /**
- * Grades one run folder with the checks of its case.
+ * Grades one run folder: scripts first, then the LLM grader unless llm is null.
  * @param {string} caseName - The case folder name, e.g. s16-no-question-without-artifact.
  * @param {string} runDir
- * @param {Map<string, { loadedCase: object, caseChecks: object }>} loadedCases - Cache.
+ * @param {Map<string, object>} loadedCases - Cache of the loaded cases.
+ * @param {{ prompt: string, spec: string, launcher: object } | null} llm
+ * @returns {Promise<string>} One readable line about the run.
  */
-async function gradeOne(caseName, runDir, loadedCases) {
+async function gradeOne(caseName, runDir, loadedCases, llm) {
+  const { loadedCase, caseChecks, specExcerpts } = await loadCaseOnce(caseName, loadedCases, llm);
+  const scriptResults = await gradeRun({ loadedCase, caseChecks, runDir });
+  await writeJson(join(runDir, SCRIPT_OUTPUT), { expectations: scriptResults });
+  const scriptLine = summarizeScript(scriptResults);
+  if (llm === null) return scriptLine;
+
+  const { grading, events } = await gradeWithLlm(
+    { loadedCase, runDir, scriptResults, specExcerpts, prompt: llm.prompt },
+    llm.launcher,
+  );
+  await writeJson(join(runDir, GRADING_OUTPUT), grading);
+  // JSON Lines, like the turn-N.jsonl files; empty when no grader was needed.
+  await writeFile(join(runDir, GRADER_TRANSCRIPT), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  const { passed, total, pass_rate: passRate } = grading.summary;
+  return `${scriptLine}\n  final: ${passed}/${total} passed (pass rate ${passRate})`;
+}
+
+/**
+ * Loads a case the first time it is needed, with its checks and, for the LLM grader,
+ * its spec excerpts.
+ * @param {string} caseName
+ * @param {Map<string, object>} loadedCases - Cache, filled here.
+ * @param {{ spec: string } | null} llm
+ * @returns {Promise<{ loadedCase: object, caseChecks: object, specExcerpts: string | null }>}
+ */
+async function loadCaseOnce(caseName, loadedCases, llm) {
   if (!loadedCases.has(caseName)) {
     const caseDir = join(CASES_DIR, caseName);
     const loadedCase = await loadCase(caseDir);
     const caseChecks = await loadCaseChecks(caseDir, loadedCase);
-    loadedCases.set(caseName, { loadedCase, caseChecks });
+    // Read only when needed: --script-only works even before a case has its refs file.
+    const specExcerpts =
+      llm === null
+        ? null
+        : excerptsFromRefs(llm.spec, await readFile(join(caseDir, SPEC_REFS_FILE), 'utf8'));
+    loadedCases.set(caseName, { loadedCase, caseChecks, specExcerpts });
   }
-  const { loadedCase, caseChecks } = loadedCases.get(caseName);
-  return gradeRun({ loadedCase, caseChecks, runDir });
+  return loadedCases.get(caseName);
+}
+
+/**
+ * Writes indented JSON (null, 2), readable by a human and in a Git diff.
+ * @param {string} path
+ * @param {object} value
+ */
+async function writeJson(path, value) {
+  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /**
@@ -86,7 +180,7 @@ async function gradeOne(caseName, runDir, loadedCases) {
  * @param {{ passed: boolean | null }[]} results
  * @returns {string}
  */
-function summarize(results) {
+function summarizeScript(results) {
   const count = (value) => results.filter((result) => result.passed === value).length;
   return `script: ${count(true)} passed, ${count(false)} failed; LLM grader: ${count(null)} left`;
 }
@@ -95,6 +189,6 @@ function summarize(results) {
 try {
   await main(process.argv.slice(2));
 } catch (error) {
-  console.error(error);
+  console.error(error.message);
   process.exitCode = 1;
 }
