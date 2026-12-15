@@ -81,16 +81,24 @@ function renderVerdict({ id, turn, passed, evidence }) {
  * @param {{ turn: number, changes: { files: string[], commits: string[] } }[]} turns
  *   meta.turns of a run; changes are counted from the initial fixture commit.
  * @returns {string} The Markdown content of changes.md.
+ * @throws {Error} When a turn has no changes: its meta.json was written by an older runner.
  */
 export function renderProjectChanges(turns) {
   return turns
-    .map(({ turn, changes }) =>
-      [
+    .map(({ turn, changes }) => {
+      // Guard clause: meta.json comes from disk, maybe from an older version of the runner.
+      if (changes === undefined) {
+        throw new Error(
+          `Turn ${turn} has no recorded changes: ` +
+            'this run is older than the change recording, run it again.',
+        );
+      }
+      return [
         `## Turn ${turn}`,
         renderList('Uncommitted files', changes.files),
         renderList('New commits', changes.commits),
-      ].join('\n\n'),
-    )
+      ].join('\n\n');
+    })
     .join('\n\n');
 }
 

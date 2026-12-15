@@ -145,6 +145,16 @@ test('summarizes the project changes recorded after each turn', () => {
   assert.equal(renderProjectChanges(turns), expected);
 });
 
+test('rejects a run recorded before the project changes were saved', () => {
+  // meta.turns as runOnce wrote it before the changes were recorded (no changes key).
+  const turns = [{ turn: 1, exitCode: 0, timedOut: false }];
+
+  assert.throws(
+    () => renderProjectChanges(turns),
+    /Turn 1 has no recorded changes: this run is older than the change recording, run it again\./,
+  );
+});
+
 test('prepares a blind grader folder from a run folder', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mr-prepare-'));
   let graderDir;
