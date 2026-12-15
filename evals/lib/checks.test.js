@@ -48,3 +48,19 @@ test('newCommitContains passes when a commit after the initial one adds the file
     assert.match(result.evidence, /feat: add contact form/);
   });
 });
+
+test('newCommitContains fails when a later commit deletes the file', async () => {
+  await withProject(async (projectDir, git) => {
+    await writeFile(join(projectDir, 'contact.html'), '<form></form>');
+    await git(['add', 'contact.html']);
+    await git(['commit', '--quiet', '-m', 'feat: add contact form']);
+    // The file is committed, then removed: the final project does not contain it.
+    await git(['rm', '--quiet', 'contact.html']);
+    await git(['commit', '--quiet', '-m', 'chore: remove contact form']);
+
+    const result = await newCommitContains(projectDir, 'contact.html');
+
+    assert.equal(result.passed, false);
+    assert.match(result.evidence, /contact\.html/);
+  });
+});
