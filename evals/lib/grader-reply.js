@@ -9,8 +9,12 @@ const JSON_BLOCK = /```json\s*([\s\S]*?)```/;
  * @param {{ id: string, turn: number }[]} toGrade - The assertions asked in task.md.
  * @returns {{ verdicts: { id: string, turn: number, passed: boolean, evidence: string }[],
  *   eval_feedback?: string }} The parsed json block.
+ * @throws {Error} If the reply has no ```json block.
  */
 export function parseGraderReply(reply, toGrade) {
-  const [, json] = JSON_BLOCK.exec(reply);
-  return JSON.parse(json);
+  const match = JSON_BLOCK.exec(reply);
+  if (match === null) {
+    throw new Error('The grader reply has no ```json block.');
+  }
+  return JSON.parse(match[1]);
 }

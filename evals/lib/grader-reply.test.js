@@ -32,3 +32,10 @@ test('reads the verdicts from the json block of the reply', () => {
     eval_feedback: 'Assertion 01 could also check the title.',
   });
 });
+
+test('rejects a reply without a json block', () => {
+  assert.throws(
+    () => parseGraderReply('I could not open the project folder.', TO_GRADE),
+    /The grader reply has no ```json block/,
+  );
+});
