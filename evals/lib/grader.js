@@ -72,6 +72,10 @@ export async function gradeWithLlm(
   launcher = {},
 ) {
   const toGrade = scriptResults.filter((result) => result.passed === null);
+  // Guard clause: nothing left to decide, so no grader and no quota spent.
+  if (toGrade.length === 0) {
+    return { grading: mergeGrading({ scriptResults, reply: { verdicts: [] } }), events: [] };
+  }
   const graderDir = await prepareGraderFolder({
     loadedCase,
     runDir,

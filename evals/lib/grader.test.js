@@ -168,3 +168,32 @@ test('deletes the grader folder after grading', async () => {
     await assert.rejects(access(graderDir), { code: 'ENOENT' });
   });
 });
+
+test('does not launch the grader when the scripts decided every assertion', async () => {
+  await withOneTurnRun(async (runDir) => {
+    // FAILING_CLAUDE: if gradeWithLlm launched it, the call would reject.
+    const { grading, events } = await gradeWithLlm(
+      {
+        loadedCase: { prompt: 'Crea un formulario', followups: [] },
+        runDir,
+        scriptResults: [
+          { id: '01-commit-created', turn: 1, text: 'A commit is created.', passed: true,
+            evidence: 'Commit abc1234 contains index.html.', source: 'script' },
+        ],
+        specExcerpts: '### FR-002 ...',
+        prompt: PROMPT,
+      },
+      FAILING_CLAUDE,
+    );
+
+    assert.deepEqual(grading, {
+      expectations: [
+        { text: 'A commit is created.', passed: true,
+          evidence: 'Commit abc1234 contains index.html.' },
+      ],
+      summary: { passed: 1, failed: 0, total: 1, pass_rate: 1 },
+    });
+    // No grader, no stream-json output to save.
+    assert.deepEqual(events, []);
+  });
+});
