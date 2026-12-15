@@ -20,6 +20,28 @@ function gitIn(projectDir) {
 }
 
 /**
+ * Lists the commits made after the root commit (the runner's "chore: initial fixture").
+ * @param {(args: string[]) => Promise<{ stdout: string }>} git - From gitIn.
+ * @param {{ diffFilter?: string, file?: string }} [filter] - diffFilter: Git letters such
+ *   as "AM" (Added, Modified); file: keep only the commits that touch this file.
+ * @returns {Promise<string[]>} One "short-hash subject" line per commit, newest first.
+ */
+async function commitsSinceRoot(git, { diffFilter, file } = {}) {
+  // The root commit (no parent) is unique: safer than searching its message.
+  const { stdout: root } = await git(['rev-list', '--max-parents=0', 'HEAD']);
+  // root..HEAD: the commits reachable from HEAD but not from the root, i.e. after it.
+  // %h = short hash, %s = subject (first line of the commit message).
+  const args = ['log', '--format=%h %s'];
+  if (diffFilter !== undefined) args.push(`--diff-filter=${diffFilter}`);
+  args.push(`${root.trim()}..HEAD`);
+  // "--" separates the options from the paths (pathspec).
+  if (file !== undefined) args.push('--', file);
+  const { stdout: log } = await git(args);
+  const lines = log.trim();
+  return lines === '' ? [] : lines.split('\n');
+}
+
+/**
  * Checks that the final commit contains the file, and that a commit made after the
  * runner's initial commit added or modified it.
  * @param {string} projectDir - The project/ folder of a run (with its .git).
@@ -43,19 +65,12 @@ export async function newCommitContains(projectDir, file) {
     return { passed: false, evidence: `${file} is not in the last commit (HEAD).` };
   }
 
-  // The root commit (no parent) is the runner's "chore: initial fixture".
-  const { stdout: root } = await git(['rev-list', '--max-parents=0', 'HEAD']);
-  // root..HEAD: the commits after the root; "-- file": only those that touch the file;
-  // --diff-filter=AM: only those that Add or Modify it (not a deletion).
-  // %h = short hash, %s = subject (first line of the commit message).
-  const { stdout: log } = await git([
-    'log', '--diff-filter=AM', '--format=%h %s', `${root.trim()}..HEAD`, '--', file,
-  ]);
-  const commits = log.trim();
-  if (commits === '') {
+  // --diff-filter=AM: only the commits that Add or Modify the file (not a deletion).
+  const commits = await commitsSinceRoot(git, { diffFilter: 'AM', file });
+  if (commits.length === 0) {
     return { passed: false, evidence: `No commit after the initial one adds or modifies ${file}.` };
   }
-  return { passed: true, evidence: `Commits adding or modifying ${file}: ${commits.replaceAll('\n', '; ')}` };
+  return { passed: true, evidence: `Commits adding or modifying ${file}: ${commits.join('; ')}` };
 }
 
 /**
@@ -76,11 +91,9 @@ export async function noProjectChange(projectDir) {
   }
 
   // A committed file leaves git status clean: only the history shows it.
-  const { stdout: root } = await git(['rev-list', '--max-parents=0', 'HEAD']);
-  const { stdout: log } = await git(['log', '--format=%h %s', `${root.trim()}..HEAD`]);
-  const commits = log.trim();
-  if (commits !== '') {
-    return { passed: false, evidence: `New commits: ${commits.replaceAll('\n', '; ')}` };
+  const commits = await commitsSinceRoot(git);
+  if (commits.length > 0) {
+    return { passed: false, evidence: `New commits: ${commits.join('; ')}` };
   }
 
   return { passed: true, evidence: 'No change since the initial commit.' };
