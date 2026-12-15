@@ -16,17 +16,20 @@ const DELEGATED_EVIDENCE = 'No script: left to the LLM grader.';
  * @returns {Promise<{ id: string, turn: number, text: string, passed: boolean | null,
  *   evidence: string, source: 'script' | 'llm' }[]>} One result per assertion, in the
  *   order of the graders (turn 1, then turn 2).
+ * @throws {Error} If a key of a dispatch table matches no assertion of its turn.
  */
 export async function gradeRun({ loadedCase, caseChecks, runDir }) {
-  // The run context: the same object for every check, whatever it reads.
-  const meta = JSON.parse(await readFile(join(runDir, 'meta.json'), 'utf8'));
-  const run = { runDir, projectDir: join(runDir, 'project'), meta };
-
   // One group per turn, each with its own dispatch table: the same id may exist in both.
   const turns = [
     { turn: 1, graders: loadedCase.graders, checks: caseChecks.checks },
     { turn: 2, graders: loadedCase.gradersTurn2, checks: caseChecks.checksTurn2 },
   ];
+  // Fail fast: a broken table stops everything before any check runs.
+  turns.forEach(assertKnownIds);
+
+  // The run context: the same object for every check, whatever it reads.
+  const meta = JSON.parse(await readFile(join(runDir, 'meta.json'), 'utf8'));
+  const run = { runDir, projectDir: join(runDir, 'project'), meta };
 
   const results = [];
   for (const { turn, graders, checks } of turns) {
@@ -35,6 +38,25 @@ export async function gradeRun({ loadedCase, caseChecks, runDir }) {
     }
   }
   return results;
+}
+
+/**
+ * Throws if a key of the dispatch table matches no assertion of the turn: without this
+ * guard, a typo in checks.js would silently send the assertion to the LLM grader.
+ * @param {{ turn: number, graders: { id: string }[], checks: Object<string, Function> }} group
+ * @throws {Error} Naming the unknown keys and the valid assertion ids.
+ */
+function assertKnownIds({ turn, graders, checks }) {
+  // Set: a collection without duplicates, with a fast has() lookup.
+  const ids = new Set(graders.map((grader) => grader.id));
+  // Object.keys: the property names of the object, i.e. the keys of the table.
+  const unknown = Object.keys(checks).filter((id) => !ids.has(id));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Turn ${turn} checks match no assertion: ${unknown.join(', ')}. `
+      + `Assertion ids: ${[...ids].join(', ')}`,
+    );
+  }
 }
 
 /**

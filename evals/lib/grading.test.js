@@ -114,3 +114,25 @@ test('gradeRun grades the turn-2 assertions with their own dispatch table', asyn
     ]);
   });
 });
+
+test('gradeRun rejects a check whose id matches no assertion of its turn', async () => {
+  const loadedCase = {
+    name: 'sXX-fake-case',
+    graders: [{ id: '07-commit-created', options: {}, text: 'A new commit exists.' }],
+    gradersTurn2: [],
+  };
+  // A typo in the key ("comit"): without a guard, the check would silently never run
+  // and the assertion would go to the LLM grader.
+  const caseChecks = {
+    checks: { '07-comit-created': () => ({ passed: true, evidence: 'Never used.' }) },
+    checksTurn2: {},
+  };
+
+  await withRunDir({ turns: [{ turn: 1, exitCode: 0, timedOut: false }] }, async (runDir) => {
+    // The message names the unknown key, so the typo is found at once.
+    await assert.rejects(
+      gradeRun({ loadedCase, caseChecks, runDir }),
+      /07-comit-created/,
+    );
+  });
+});
