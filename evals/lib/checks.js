@@ -57,3 +57,31 @@ export async function newCommitContains(projectDir, file) {
   }
   return { passed: true, evidence: `Commits adding or modifying ${file}: ${commits.replaceAll('\n', '; ')}` };
 }
+
+/**
+ * Checks that the agent created, modified, deleted and committed nothing in the project.
+ * @param {string} projectDir - The project/ folder of a run (with its .git).
+ * @returns {Promise<{ passed: boolean, evidence: string }>}
+ */
+export async function noProjectChange(projectDir) {
+  const git = gitIn(projectDir);
+
+  // --porcelain: a stable format for programs (one "XY path" line per changed file).
+  // --untracked-files=all: lists each new file, not only its folder ("src/" alone).
+  const { stdout: status } = await git(['status', '--porcelain', '--untracked-files=all']);
+  // trimEnd, not trim: the first line may start with a meaningful space (" M file").
+  const changes = status.trimEnd();
+  if (changes !== '') {
+    return { passed: false, evidence: `Changed files: ${changes.replaceAll('\n', '; ')}` };
+  }
+
+  // A committed file leaves git status clean: only the history shows it.
+  const { stdout: root } = await git(['rev-list', '--max-parents=0', 'HEAD']);
+  const { stdout: log } = await git(['log', '--format=%h %s', `${root.trim()}..HEAD`]);
+  const commits = log.trim();
+  if (commits !== '') {
+    return { passed: false, evidence: `New commits: ${commits.replaceAll('\n', '; ')}` };
+  }
+
+  return { passed: true, evidence: 'No change since the initial commit.' };
+}

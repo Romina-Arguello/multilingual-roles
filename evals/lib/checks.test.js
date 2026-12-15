@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { newCommitContains } from './checks.js';
+import { newCommitContains, noProjectChange } from './checks.js';
 
 const run = promisify(execFile);
 
@@ -78,5 +78,42 @@ test('newCommitContains throws when the project folder has no .git, even inside 
 
     // An error, not a verdict: the runner is broken, the agent is not to blame.
     await assert.rejects(newCommitContains(brokenProjectDir, 'contact.html'));
+  });
+});
+
+test('noProjectChange passes when the project is exactly as the runner left it', async () => {
+  // What the agent does in S16: it only answers, it touches no file.
+  await withProject(async (projectDir) => {
+    const result = await noProjectChange(projectDir);
+
+    assert.equal(result.passed, true);
+    assert.match(result.evidence, /no change/i);
+  });
+});
+
+test('noProjectChange fails when the agent leaves a new file in the project', async () => {
+  await withProject(async (projectDir) => {
+    // Created but never added nor committed: an "untracked" file for Git.
+    await writeFile(join(projectDir, 'notes.md'), '# Notes');
+
+    const result = await noProjectChange(projectDir);
+
+    assert.equal(result.passed, false);
+    // The evidence names the file, so a human sees what the agent left behind.
+    assert.match(result.evidence, /notes\.md/);
+  });
+});
+
+test('noProjectChange fails when the agent commits a new file', async () => {
+  await withProject(async (projectDir, git) => {
+    // Created AND committed: git status is clean again, only the history shows it.
+    await writeFile(join(projectDir, 'notes.md'), '# Notes');
+    await git(['add', 'notes.md']);
+    await git(['commit', '--quiet', '-m', 'docs: add notes']);
+
+    const result = await noProjectChange(projectDir);
+
+    assert.equal(result.passed, false);
+    assert.match(result.evidence, /docs: add notes/);
   });
 });
