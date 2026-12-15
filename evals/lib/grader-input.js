@@ -23,17 +23,30 @@ export async function filterProject(source, target) {
 }
 
 /**
- * Builds the task given to the LLM grader: the assertions the script left undecided.
+ * Builds the task given to the LLM grader: the assertions the script left undecided,
+ * then, as context, the verdicts the script already decided and the spec excerpts.
  * Assertions decided by the script (true or false) are not asked again: they are final.
  * @param {{ expectations: { id: string, turn: number, text: string, passed: boolean | null,
- *   evidence: string, source: 'script' | 'llm' }[] }} params - From gradeRun.
+ *   evidence: string, source: 'script' | 'llm' }[], specExcerpts: string }} params
+ *   expectations: from gradeRun; specExcerpts: from excerptsFromRefs.
  * @returns {string} The Markdown content of task.md.
  */
-export function buildGraderTask({ expectations }) {
-  const blocks = expectations
+export function buildGraderTask({ expectations, specExcerpts }) {
+  const toGrade = expectations
     .filter((expectation) => expectation.passed === null)
     .map(renderAssertion);
-  return ['## Assertions to grade', ...blocks].join('\n\n');
+  const decided = expectations
+    .filter((expectation) => expectation.passed !== null)
+    .map(renderVerdict);
+
+  return [
+    '## Assertions to grade',
+    ...toGrade,
+    '## Already decided by scripts (for information, do not grade)',
+    decided.join('\n'),
+    '## Spec excerpts',
+    specExcerpts,
+  ].join('\n\n');
 }
 
 /**
@@ -46,4 +59,13 @@ function renderAssertion({ id, turn, text, evidence, source }) {
   const lines = [`### Turn ${turn} · \`${id}\``, text];
   if (source === 'script') lines.push(`Script hint (undecided): ${evidence}`);
   return lines.join('\n\n');
+}
+
+/**
+ * Renders one verdict already decided by a script, as one list item.
+ * @param {{ id: string, turn: number, passed: boolean, evidence: string }} expectation
+ * @returns {string}
+ */
+function renderVerdict({ id, turn, passed, evidence }) {
+  return `- Turn ${turn} · \`${id}\`: ${passed ? 'PASS' : 'FAIL'}. ${evidence}`;
 }

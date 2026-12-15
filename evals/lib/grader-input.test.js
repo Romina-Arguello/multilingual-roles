@@ -46,7 +46,7 @@ test('copies the final project without git data, the skill and AGENTS.md', async
   }
 });
 
-test('lists only the undecided assertions, with the script hint when there is one', () => {
+test('lists the undecided assertions, then the script verdicts and the spec excerpts', () => {
   const expectations = [
     // Decided by the script: not asked to the grader.
     { id: '01-commit-created', turn: 1, text: 'A commit is created.', passed: true,
@@ -71,7 +71,16 @@ test('lists only the undecided assertions, with the script hint when there is on
     'The button reads "Enregistrer".',
     '',
     'Script hint (undecided): The button contains an icon only.',
+    '',
+    '## Already decided by scripts (for information, do not grade)',
+    '',
+    '- Turn 1 · `01-commit-created`: PASS. Commit abc123 contains index.html.',
+    '',
+    '## Spec excerpts',
+    '',
+    'FR-001: the agent replies in the conversation language.',
   ].join('\n');
 
-  assert.equal(buildGraderTask({ expectations }), expected);
+  const specExcerpts = 'FR-001: the agent replies in the conversation language.';
+  assert.equal(buildGraderTask({ expectations, specExcerpts }), expected);
 });
