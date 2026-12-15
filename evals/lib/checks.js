@@ -75,3 +75,70 @@ export function noChangeAfterTurn(meta, turn) {
   }
   return { passed: true, evidence: `After turn ${turn}: no file changed and no new commit.` };
 }
+
+// <button ...>content</button>: \b = word boundary (not <buttons>), [^>]* = the attributes,
+// [\s\S]*? = any characters, line breaks included, as few as possible (lazy: stops at the
+// first </button>). g: every match; i: case-insensitive (<BUTTON> is valid HTML).
+const BUTTON_ELEMENT = /<button\b[^>]*>([\s\S]*?)<\/button>/gi;
+
+// <input ...>: an empty element (no closing tag); its attributes are read one by one,
+// because their order is free in HTML.
+const INPUT_ELEMENT = /<input\b[^>]*>/gi;
+// The input types that the browser shows as a button, with their value as text.
+const BUTTON_INPUT_TYPES = ['submit', 'button'];
+
+/**
+ * Reads one attribute of an HTML tag, quoted with " or '.
+ * @param {string} tag - The whole tag, e.g. '<input type="submit" value="OK">'.
+ * @param {string} name - The attribute name, e.g. "value".
+ * @returns {string | undefined} The value, or undefined if the attribute is missing.
+ */
+function attributeOf(tag, name) {
+  // (["']) captures the opening quote; \1 (a backreference) requires the same quote at the
+  // end, so value="l'email" is read whole. \s around = : value = "OK" is valid HTML too.
+  const pattern = new RegExp(`\\s${name}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, 'i');
+  // ?.: undefined when there is no match (exec returns null), instead of an error.
+  return pattern.exec(tag)?.[2];
+}
+
+/**
+ * Returns the text a reader sees in a piece of HTML: no tags, spaces collapsed.
+ * @param {string} html
+ * @returns {string}
+ */
+function visibleText(html) {
+  return html
+    .replace(/<[^>]*>/g, ' ') // Inner tags (<span>, <svg>...) are not text.
+    .replace(/\s+/g, ' ') // Line breaks and repeated spaces show as one space.
+    .trim();
+}
+
+/**
+ * Checks that a button of the page shows exactly this label.
+ * Sure answers only: true (a button shows exactly the label), false (buttons exist and
+ * none mentions the label), otherwise null (undecided, left to the LLM grader). Regular expressions, not an HTML parser: zero dependencies,
+ * and any unusual markup ends in null.
+ * @param {string} html - Content of the HTML file.
+ * @param {string} label - The expected label (e.g. "Enregistrer").
+ * @returns {{ passed: boolean | null, evidence: string }}
+ */
+export function buttonLabelIs(html, label) {
+  // matchAll: an iterator over every match; [1] = the first capture group (the content).
+  const buttonTexts = [...html.matchAll(BUTTON_ELEMENT)].map((match) => visibleText(match[1]));
+  const inputTexts = [...html.matchAll(INPUT_ELEMENT)]
+    .map(([tag]) => tag)
+    .filter((tag) => BUTTON_INPUT_TYPES.includes(attributeOf(tag, 'type')?.toLowerCase()))
+    .map((tag) => visibleText(attributeOf(tag, 'value') ?? ''));
+  const labels = [...buttonTexts, ...inputTexts];
+  if (labels.includes(label)) {
+    return { passed: true, evidence: `A button shows exactly "${label}".` };
+  }
+  // Sure "no": there are buttons, and not one even mentions the label, whatever the case
+  // ("ENREGISTRER" or "💾 Enregistrer" still mention it: undecided, not false).
+  const wanted = label.toLowerCase();
+  const mentioned = labels.some((text) => text.toLowerCase().includes(wanted));
+  if (labels.length > 0 && !mentioned) {
+    return { passed: false, evidence: `No button mentions "${label}". Button labels: ${JSON.stringify(labels)}` };
+  }
+  return { passed: null, evidence: `Undecided. Button labels found: ${JSON.stringify(labels)}` };
+}

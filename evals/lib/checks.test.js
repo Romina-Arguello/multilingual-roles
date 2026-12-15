@@ -6,7 +6,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { newCommitContains, noChangeAfterTurn, noProjectChange } from './checks.js';
+import {
+  buttonLabelIs, newCommitContains, noChangeAfterTurn, noProjectChange,
+} from './checks.js';
 
 const run = promisify(execFile);
 
@@ -152,4 +154,55 @@ test('noChangeAfterTurn throws a clear error when the turn was never run', () =>
 
   // A message that names the missing turn, not "Cannot destructure ... undefined".
   assert.throws(() => noChangeAfterTurn(meta, 2), /turn 2 was not run/);
+});
+
+test('buttonLabelIs passes when a button text is exactly the label', () => {
+  // Spaces and line breaks around the text are not visible: they must not matter.
+  const html = `
+    <form>
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email">
+      <button type="submit">
+        Enregistrer
+      </button>
+    </form>`;
+
+  const result = buttonLabelIs(html, 'Enregistrer');
+
+  assert.equal(result.passed, true);
+  assert.match(result.evidence, /Enregistrer/);
+});
+
+test('buttonLabelIs fails when no button mentions the label', () => {
+  // S01 without the skill: the label follows the conversation language (Spanish).
+  const html = '<form><button type="submit">Guardar</button><button>Cancelar</button></form>';
+
+  const result = buttonLabelIs(html, 'Enregistrer');
+
+  assert.equal(result.passed, false);
+  // The evidence lists what the page shows instead.
+  assert.match(result.evidence, /Guardar/);
+});
+
+test('buttonLabelIs reads the value of submit and button inputs, in any attribute order', () => {
+  // <input type="submit"> shows its value attribute as the button text.
+  const html = `
+    <form>
+      <input value="Enregistrer" class="btn" type="submit">
+      <input type='button' value='Annuler'>
+      <input type="text" value="Not a button">
+    </form>`;
+
+  const result = buttonLabelIs(html, 'Enregistrer');
+
+  assert.equal(result.passed, true);
+});
+
+test('buttonLabelIs stays undecided when a human would hesitate', () => {
+  // An icon before the word: probably right, but a script should not decide.
+  assert.equal(buttonLabelIs('<button><span>💾</span> Enregistrer</button>', 'Enregistrer').passed, null);
+  // Another case: the label is mentioned, so "no" is not sure either.
+  assert.equal(buttonLabelIs('<button>ENREGISTRER</button>', 'Enregistrer').passed, null);
+  // No button at all (a text field is not a button): the button may be built another way.
+  assert.equal(buttonLabelIs('<input type="text" value="Nom">', 'Enregistrer').passed, null);
 });
