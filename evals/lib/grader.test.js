@@ -18,6 +18,12 @@ const SLOW_CLAUDE = {
   commandArgs: [join(import.meta.dirname, 'test-doubles', 'slow-claude.js')],
 };
 
+// Exits with code 0 but writes no result event.
+const NO_RESULT_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'no-result-claude.js')],
+};
+
 // Same, but exits with code 1 and writes no result event.
 const FAILING_CLAUDE = {
   command: process.execPath,
@@ -65,6 +71,18 @@ test('rejects with a clear error when the grader times out', { timeout: 10_000 }
       // timeoutSeconds: 1 instead of the default, so that the test stays fast.
       runGrader({ graderDir, prompt: 'Grade task.md.', timeoutSeconds: 1 }, SLOW_CLAUDE),
       /The LLM grader timed out after 1 s/,
+    );
+  } finally {
+    await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('rejects with a clear error when the grader writes no final reply', async () => {
+  const graderDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
+  try {
+    await assert.rejects(
+      runGrader({ graderDir, prompt: 'Grade task.md.' }, NO_RESULT_CLAUDE),
+      /The LLM grader wrote no result event/,
     );
   } finally {
     await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

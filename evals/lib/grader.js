@@ -17,7 +17,8 @@ const GRADER_TIMEOUT_SECONDS = 300;
  *   the tests inject a fake claude here.
  * @returns {Promise<{ text: string, events: object[] }>} text: the final reply of the grader
  *   (the result event); events: the whole stream-json output (cost, turns...).
- * @throws {Error} If the grader times out, or exits with a code other than 0.
+ * @throws {Error} If the grader times out, exits with a code other than 0, or writes
+ *   no result event.
  */
 export async function runGrader(
   { graderDir, prompt, timeoutSeconds = GRADER_TIMEOUT_SECONDS },
@@ -42,5 +43,9 @@ export async function runGrader(
     throw new Error(`The LLM grader failed (exit code ${exitCode}).`);
   }
   const result = events.find((event) => event.type === 'result');
+  // Exit code 0 is not enough: without a result event, there is no reply to read.
+  if (result === undefined) {
+    throw new Error('The LLM grader wrote no result event.');
+  }
   return { text: result.result, events };
 }
