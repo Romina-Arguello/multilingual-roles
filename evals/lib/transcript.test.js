@@ -77,3 +77,66 @@ test('renders a tool result given as a list of text blocks', () => {
 
   assert.equal(renderTranscript({ prompt: 'Hola', events }), expected);
 });
+
+test('hides the content of the files read from the skill folder', () => {
+  const input = { file_path: 'C:\\Temp\\mr-run-x\\.claude\\skills\\demo\\references\\fr-FR.md' };
+  const events = [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Read', input }] } },
+    {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: '# French rules' }] },
+    },
+  ];
+
+  const expected = [
+    '### User',
+    '',
+    'Hola',
+    '',
+    '### Assistant (tool call: Read)',
+    '',
+    '```json',
+    JSON.stringify(input),
+    '```',
+    '',
+    '### Tool result',
+    '',
+    '```',
+    '[skill file content hidden]',
+    '```',
+  ].join('\n');
+
+  assert.equal(renderTranscript({ prompt: 'Hola', events }), expected);
+});
+
+test('masks the skill name, except in the configuration file name', () => {
+  const events = [
+    {
+      type: 'assistant',
+      message: {
+        content: [
+          { type: 'tool_use', id: 't1', name: 'Skill', input: { skill: 'multilingual-roles' } },
+          { type: 'text', text: 'multilingual-roles found no .multilingual-roles.json file.' },
+        ],
+      },
+    },
+  ];
+
+  const expected = [
+    '### User',
+    '',
+    'Hola',
+    '',
+    '### Assistant (tool call: Skill)',
+    '',
+    '```json',
+    '{"skill":"skill-A"}',
+    '```',
+    '',
+    '### Assistant',
+    '',
+    'skill-A found no .multilingual-roles.json file.',
+  ].join('\n');
+
+  assert.equal(renderTranscript({ prompt: 'Hola', events }), expected);
+});
