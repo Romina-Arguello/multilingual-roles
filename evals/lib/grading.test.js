@@ -77,3 +77,40 @@ test('gradeRun leaves an undecided script verdict to the LLM grader, with its ev
     ]);
   });
 });
+
+test('gradeRun grades the turn-2 assertions with their own dispatch table', async () => {
+  // The same id in both turns, as in S02 ("02-..."): each turn must use its own table.
+  const loadedCase = {
+    name: 'sXX-fake-case',
+    graders: [{ id: '01-same-id', options: {}, text: 'A turn-1 assertion.' }],
+    gradersTurn2: [{ id: '01-same-id', options: {}, text: 'A turn-2 assertion.' }],
+  };
+  const caseChecks = {
+    checks: {},
+    // The stub reads the run context, as noChangeAfterTurn does with meta.json.
+    checksTurn2: {
+      '01-same-id': (run) => ({ passed: true, evidence: `Turns in meta: ${run.meta.turns.length}` }),
+    },
+  };
+  const meta = {
+    turns: [
+      { turn: 1, exitCode: 0, timedOut: false },
+      { turn: 2, exitCode: 0, timedOut: false },
+    ],
+  };
+
+  await withRunDir(meta, async (runDir) => {
+    const results = await gradeRun({ loadedCase, caseChecks, runDir });
+
+    assert.deepEqual(results, [
+      {
+        id: '01-same-id', turn: 1, text: 'A turn-1 assertion.',
+        passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm',
+      },
+      {
+        id: '01-same-id', turn: 2, text: 'A turn-2 assertion.',
+        passed: true, evidence: 'Turns in meta: 2', source: 'script',
+      },
+    ]);
+  });
+});

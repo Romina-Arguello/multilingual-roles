@@ -7,22 +7,32 @@ const DELEGATED_EVIDENCE = 'No script: left to the LLM grader.';
 
 /**
  * Grades the assertions of one run with the scripts of its case.
- * @param {{ loadedCase: { graders: { id: string, text: string }[] },
- *   caseChecks: { checks: Object<string, Function> }, runDir: string }} params
+ * @param {{ loadedCase: { graders: { id: string, text: string }[],
+ *   gradersTurn2: { id: string, text: string }[] },
+ *   caseChecks: { checks: Object<string, Function>, checksTurn2: Object<string, Function> },
+ *   runDir: string }} params
  *   loadedCase: from loadCase; caseChecks: the exports of the case's checks.js;
  *   runDir: a results/<date>/<case>/<config>/run-N/ folder.
  * @returns {Promise<{ id: string, turn: number, text: string, passed: boolean | null,
  *   evidence: string, source: 'script' | 'llm' }[]>} One result per assertion, in the
- *   order of the graders.
+ *   order of the graders (turn 1, then turn 2).
  */
 export async function gradeRun({ loadedCase, caseChecks, runDir }) {
   // The run context: the same object for every check, whatever it reads.
   const meta = JSON.parse(await readFile(join(runDir, 'meta.json'), 'utf8'));
   const run = { runDir, projectDir: join(runDir, 'project'), meta };
 
+  // One group per turn, each with its own dispatch table: the same id may exist in both.
+  const turns = [
+    { turn: 1, graders: loadedCase.graders, checks: caseChecks.checks },
+    { turn: 2, graders: loadedCase.gradersTurn2, checks: caseChecks.checksTurn2 },
+  ];
+
   const results = [];
-  for (const grader of loadedCase.graders) {
-    results.push(await gradeAssertion(grader, 1, caseChecks.checks[grader.id], run));
+  for (const { turn, graders, checks } of turns) {
+    for (const grader of graders) {
+      results.push(await gradeAssertion(grader, turn, checks[grader.id], run));
+    }
   }
   return results;
 }
