@@ -14,9 +14,10 @@ const GRADER_TOOLS = ['Read', 'Glob', 'Grep'];
  *   the tests inject a fake claude here.
  * @returns {Promise<{ text: string, events: object[] }>} text: the final reply of the grader
  *   (the result event); events: the whole stream-json output (cost, turns...).
+ * @throws {Error} If the grader exits with a code other than 0.
  */
 export async function runGrader({ graderDir, prompt }, launcher = {}) {
-  const { events } = await runAgent(
+  const { exitCode, events } = await runAgent(
     {
       workspace: graderDir,
       prompt,
@@ -26,6 +27,10 @@ export async function runGrader({ graderDir, prompt }, launcher = {}) {
     },
     launcher,
   );
+  // Guard clause: without it, a failed grader ends in an unclear TypeError below.
+  if (exitCode !== 0) {
+    throw new Error(`The LLM grader failed (exit code ${exitCode}).`);
+  }
   const result = events.find((event) => event.type === 'result');
   return { text: result.result, events };
 }

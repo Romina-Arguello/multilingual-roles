@@ -12,6 +12,12 @@ const FAKE_CLAUDE = {
   commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
 };
 
+// Same, but exits with code 1 and writes no result event.
+const FAILING_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'failing-claude.js')],
+};
+
 test('runs the grader in its folder with read-only tools and returns its final text', async () => {
   const graderDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
   try {
@@ -27,6 +33,19 @@ test('runs the grader in its folder with read-only tools and returns its final t
     assert.equal(valueOf('-p'), 'Grade task.md.');
     assert.equal(valueOf('--model'), 'claude-opus-5-5');
     assert.equal(valueOf('--tools'), 'Read,Glob,Grep');
+  } finally {
+    await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('rejects with a clear error when the grader fails', async () => {
+  const graderDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
+  try {
+    await assert.rejects(
+      runGrader({ graderDir, prompt: 'Grade task.md.' }, FAILING_CLAUDE),
+      // A regex on the message: the error says who failed and how.
+      /The LLM grader failed \(exit code 1\)/,
+    );
   } finally {
     await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
