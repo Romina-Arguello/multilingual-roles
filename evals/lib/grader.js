@@ -1,5 +1,8 @@
 // Launches the LLM grader: a claude -p session in its own blind folder.
 import { runAgent } from './agent.js';
+import { prepareGraderFolder } from './grader-input.js';
+import { parseGraderReply } from './grader-reply.js';
+import { mergeGrading } from './grading.js';
 
 // Option A of the design: a stronger judge, and another model than the one graded (Sonnet).
 const GRADER_MODEL = 'claude-opus-5-5';
@@ -48,4 +51,33 @@ export async function runGrader(
     throw new Error('The LLM grader wrote no result event.');
   }
   return { text: result.result, events };
+}
+
+/**
+ * Grades the undecided assertions of one run with the LLM grader, then merges its
+ * verdicts with the script results into the content of grading.json.
+ * @param {{ loadedCase: { prompt: string, followups: string[] }, runDir: string,
+ *   scriptResults: object[], specExcerpts: string, prompt: string }} params
+ *   loadedCase: from loadCase; runDir: a run-N folder saved by runOnce;
+ *   scriptResults: from gradeRun; specExcerpts: from excerptsFromRefs;
+ *   prompt: the grader instructions (grader/instructions.md).
+ * @param {{ command?: string, commandArgs?: string[] }} [launcher] - As in runGrader.
+ * @returns {Promise<{ grading: object, events: object[] }>} grading: the content of
+ *   grading.json; events: the stream-json output of the grader, to save for audit and cost.
+ * @throws {Error} If the grader fails or if its reply is malformed (see parseGraderReply).
+ */
+export async function gradeWithLlm(
+  { loadedCase, runDir, scriptResults, specExcerpts, prompt },
+  launcher = {},
+) {
+  const toGrade = scriptResults.filter((result) => result.passed === null);
+  const graderDir = await prepareGraderFolder({
+    loadedCase,
+    runDir,
+    expectations: scriptResults,
+    specExcerpts,
+  });
+  const { text, events } = await runGrader({ graderDir, prompt }, launcher);
+  const reply = parseGraderReply(text, toGrade);
+  return { grading: mergeGrading({ scriptResults, reply }), events };
 }

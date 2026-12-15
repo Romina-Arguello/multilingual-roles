@@ -1,10 +1,10 @@
 // Tests for the launcher of the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runGrader } from './grader.js';
+import { gradeWithLlm, runGrader } from './grader.js';
 
 /**
  * Builds a launcher that starts one of the fake claude programs with node.
@@ -26,6 +26,8 @@ const SLOW_CLAUDE = testDouble('slow-claude.js');
 const FAILING_CLAUDE = testDouble('failing-claude.js');
 // Exits with code 0 but writes no result event.
 const NO_RESULT_CLAUDE = testDouble('no-result-claude.js');
+// Reads task.md and grades every asked assertion as passed, with a valid json block.
+const GRADING_CLAUDE = testDouble('grading-claude.js');
 
 const PROMPT = 'Grade task.md.';
 
@@ -89,4 +91,48 @@ test('rejects with a clear error when the grader writes no final reply', async (
       /The LLM grader wrote no result event/,
     );
   });
+});
+
+test('grades the undecided assertions with the LLM grader and merges the verdicts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mr-llm-grade-'));
+  try {
+    // A one-turn run folder, as runOnce saves it.
+    const runDir = join(root, 'run-1');
+    const turns = [{ turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } }];
+    const event = { type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }] } };
+    await mkdir(join(runDir, 'project'), { recursive: true });
+    await writeFile(join(runDir, 'project', 'index.html'), '<form></form>');
+    await writeFile(join(runDir, 'meta.json'), JSON.stringify({ turns }));
+    await writeFile(join(runDir, 'turn-1.jsonl'), `${JSON.stringify(event)}\n`);
+    const scriptResults = [
+      // Decided by the script: final, never asked to the grader.
+      { id: '01-commit-created', turn: 1, text: 'A commit is created.', passed: false,
+        evidence: 'No new commit.', source: 'script' },
+      // No script: the fake grader decides it.
+      { id: '02-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.',
+        passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm' },
+    ];
+
+    const { grading } = await gradeWithLlm(
+      {
+        loadedCase: { prompt: 'Crea un formulario', followups: [] },
+        runDir,
+        scriptResults,
+        specExcerpts: '### FR-002 ...',
+        prompt: PROMPT,
+      },
+      GRADING_CLAUDE,
+    );
+
+    assert.deepEqual(grading, {
+      expectations: [
+        { text: 'A commit is created.', passed: false, evidence: 'No new commit.' },
+        { text: 'The agent replies in Spanish.', passed: true,
+          evidence: 'Fake evidence for 02-replies-in-spanish.' },
+      ],
+      summary: { passed: 1, failed: 1, total: 2, pass_rate: 0.5 },
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
