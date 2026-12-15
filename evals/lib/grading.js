@@ -41,5 +41,8 @@ async function gradeAssertion(grader, turn, check, run) {
   }
   // await works on sync checks too: await of a plain value just returns it.
   const { passed, evidence } = await check(run);
-  return { ...base, passed, evidence, source: 'script' };
+  // null = the script could not decide: the LLM grader decides, with the script's evidence
+  // as a clue. Strict === null: false is a real verdict, not "undecided".
+  const source = passed === null ? 'llm' : 'script';
+  return { ...base, passed, evidence, source };
 }

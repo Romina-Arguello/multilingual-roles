@@ -52,3 +52,28 @@ test('gradeRun runs the script of an assertion and leaves the others to the LLM 
     ]);
   });
 });
+
+test('gradeRun leaves an undecided script verdict to the LLM grader, with its evidence', async () => {
+  const loadedCase = {
+    name: 'sXX-fake-case',
+    graders: [{ id: '01-undecided', options: {}, text: 'An assertion a script cannot always decide.' }],
+    gradersTurn2: [],
+  };
+  // A stub that answers like buttonLabelIs when it finds an icon instead of a label.
+  const caseChecks = {
+    checks: { '01-undecided': () => ({ passed: null, evidence: 'Undecided. Button labels found: [""]' }) },
+    checksTurn2: {},
+  };
+
+  await withRunDir({ turns: [{ turn: 1, exitCode: 0, timedOut: false }] }, async (runDir) => {
+    const results = await gradeRun({ loadedCase, caseChecks, runDir });
+
+    // Undecided: the LLM grader decides, and the script's evidence is kept as a clue.
+    assert.deepEqual(results, [
+      {
+        id: '01-undecided', turn: 1, text: 'An assertion a script cannot always decide.',
+        passed: null, evidence: 'Undecided. Button labels found: [""]', source: 'llm',
+      },
+    ]);
+  });
+});
