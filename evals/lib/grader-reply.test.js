@@ -39,3 +39,17 @@ test('rejects a reply without a json block', () => {
     /The grader reply has no ```json block/,
   );
 });
+
+test('rejects a json block that is not valid JSON, and keeps the parser error as cause', () => {
+  // A frequent LLM mistake: a trailing comma, which JSON forbids.
+  const reply = ['```json', '{ "verdicts": [], }', '```'].join('\n');
+
+  assert.throws(
+    () => parseGraderReply(reply, TO_GRADE),
+    (error) => {
+      assert.match(error.message, /The json block of the grader reply is not valid JSON/);
+      assert.ok(error.cause instanceof SyntaxError, 'the parser error is kept as cause');
+      return true;
+    },
+  );
+});
