@@ -9,6 +9,19 @@ const TO_GRADE = [
   { id: '01-save-label', turn: 2 },
 ];
 
+/**
+ * Builds a grader reply whose json block holds the given verdicts.
+ * @param {object[]} verdicts
+ * @returns {string}
+ */
+function replyWith(verdicts) {
+  return ['```json', JSON.stringify({ verdicts }), '```'].join('\n');
+}
+
+// A valid verdict for each asked assertion; tests change one thing at a time.
+const SPANISH = { id: '02-replies-in-spanish', turn: 1, passed: true, evidence: 'Reply: "Hola".' };
+const LABEL = { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' };
+
 test('reads the verdicts from the json block of the reply', () => {
   const reply = [
     'I read the transcript and the project.',
@@ -51,5 +64,23 @@ test('rejects a json block that is not valid JSON, and keeps the parser error as
       assert.ok(error.cause instanceof SyntaxError, 'the parser error is kept as cause');
       return true;
     },
+  );
+});
+
+test('rejects verdicts that do not match the asked assertions', () => {
+  // Missing: the grader skipped one assertion.
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH]), TO_GRADE),
+    /The grader did not grade turn 2 · 01-save-label/,
+  );
+  // Duplicate: two verdicts for the same assertion, maybe contradictory.
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, LABEL, SPANISH]), TO_GRADE),
+    /The grader graded turn 1 · 02-replies-in-spanish more than once/,
+  );
+  // Unknown: same id but another turn, so not an asked assertion.
+  assert.throws(
+    () => parseGraderReply(replyWith([SPANISH, LABEL, { ...LABEL, turn: 1 }]), TO_GRADE),
+    /The grader graded an assertion that was not asked: turn 1 · 01-save-label/,
   );
 });
