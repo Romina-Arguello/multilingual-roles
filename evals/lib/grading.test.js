@@ -1,0 +1,54 @@
+// Tests for the grading engine: runs the deterministic checks of a case on one run folder.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gradeRun } from './grading.js';
+
+/**
+ * Runs a test body in a fresh run folder that holds a meta.json, like
+ * results/<date>/<case>/<config>/run-N/. The folder is deleted afterwards.
+ * @param {object} meta - The content of meta.json.
+ * @param {(runDir: string) => Promise<void>} callback
+ */
+async function withRunDir(meta, callback) {
+  const runDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
+  try {
+    await writeFile(join(runDir, 'meta.json'), JSON.stringify(meta));
+    await callback(runDir);
+  } finally {
+    await rm(runDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+test('gradeRun runs the script of an assertion and leaves the others to the LLM grader', async () => {
+  // A loaded case built in memory: only the fields gradeRun reads (see loadCase).
+  const loadedCase = {
+    name: 'sXX-fake-case',
+    graders: [
+      { id: '01-scripted', options: {}, text: 'A scripted assertion.' },
+      { id: '02-unscripted', options: {}, text: 'An assertion without a script.' },
+    ],
+    gradersTurn2: [],
+  };
+  const caseChecks = {
+    checks: { '01-scripted': () => ({ passed: true, evidence: 'Script evidence.' }) },
+    checksTurn2: {},
+  };
+
+  await withRunDir({ turns: [{ turn: 1, exitCode: 0, timedOut: false }] }, async (runDir) => {
+    const results = await gradeRun({ loadedCase, caseChecks, runDir });
+
+    assert.deepEqual(results, [
+      {
+        id: '01-scripted', turn: 1, text: 'A scripted assertion.',
+        passed: true, evidence: 'Script evidence.', source: 'script',
+      },
+      {
+        id: '02-unscripted', turn: 1, text: 'An assertion without a script.',
+        passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm',
+      },
+    ]);
+  });
+});
