@@ -93,10 +93,13 @@ test('rejects with a clear error when the grader writes no final reply', async (
   });
 });
 
-test('grades the undecided assertions with the LLM grader and merges the verdicts', async () => {
+/**
+ * Runs a test body with a one-turn run folder, as runOnce saves it, deleted afterwards.
+ * @param {(runDir: string) => Promise<void>} callback - The test body.
+ */
+async function withOneTurnRun(callback) {
   const root = await mkdtemp(join(tmpdir(), 'mr-llm-grade-'));
   try {
-    // A one-turn run folder, as runOnce saves it.
     const runDir = join(root, 'run-1');
     const turns = [{ turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } }];
     const event = { type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }] } };
@@ -104,6 +107,14 @@ test('grades the undecided assertions with the LLM grader and merges the verdict
     await writeFile(join(runDir, 'project', 'index.html'), '<form></form>');
     await writeFile(join(runDir, 'meta.json'), JSON.stringify({ turns }));
     await writeFile(join(runDir, 'turn-1.jsonl'), `${JSON.stringify(event)}\n`);
+    await callback(runDir);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('grades the undecided assertions with the LLM grader and merges the verdicts', async () => {
+  await withOneTurnRun(async (runDir) => {
     const scriptResults = [
       // Decided by the script: final, never asked to the grader.
       { id: '01-commit-created', turn: 1, text: 'A commit is created.', passed: false,
@@ -132,30 +143,8 @@ test('grades the undecided assertions with the LLM grader and merges the verdict
       ],
       summary: { passed: 1, failed: 1, total: 2, pass_rate: 0.5 },
     });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 });
-
-/**
- * Runs a test body with a one-turn run folder, as runOnce saves it, deleted afterwards.
- * @param {(runDir: string) => Promise<void>} callback - The test body.
- */
-async function withOneTurnRun(callback) {
-  const root = await mkdtemp(join(tmpdir(), 'mr-llm-grade-'));
-  try {
-    const runDir = join(root, 'run-1');
-    const turns = [{ turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } }];
-    const event = { type: 'assistant', message: { content: [{ type: 'text', text: 'Hola' }] } };
-    await mkdir(join(runDir, 'project'), { recursive: true });
-    await writeFile(join(runDir, 'project', 'index.html'), '<form></form>');
-    await writeFile(join(runDir, 'meta.json'), JSON.stringify({ turns }));
-    await writeFile(join(runDir, 'turn-1.jsonl'), `${JSON.stringify(event)}\n`);
-    await callback(runDir);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
 
 test('deletes the grader folder after grading', async () => {
   await withOneTurnRun(async (runDir) => {
