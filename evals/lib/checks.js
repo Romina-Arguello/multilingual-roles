@@ -51,3 +51,27 @@ export async function noProjectChange(projectDir) {
   }
   return { passed: true, evidence: 'No change since the initial commit.' };
 }
+
+/**
+ * Checks, from meta.json, that one turn left the project unchanged (no file created,
+ * modified or deleted, no commit). Pure function: it only reads the given object.
+ * @param {{ turns: { turn: number, changes: { files: string[], commits: string[] } }[] }} meta
+ *   The content of meta.json.
+ * @param {number} turn - The turn number (1 = the case prompt).
+ * @returns {{ passed: boolean, evidence: string }}
+ * @throws {Error} If the turn is not in meta.turns (it was never run).
+ */
+export function noChangeAfterTurn(meta, turn) {
+  // find: the first element for which the callback returns true (undefined if none).
+  const entry = meta.turns.find((candidate) => candidate.turn === turn);
+  // A turn that never ran cannot be judged: an error (invalid run), not passed: false.
+  if (entry === undefined) {
+    throw new Error(`Cannot check turn ${turn}: turn ${turn} was not run (see stoppedAfterTurn).`);
+  }
+  const { files, commits } = entry.changes;
+  if (files.length > 0 || commits.length > 0) {
+    const listed = [...files, ...commits].join('; ');
+    return { passed: false, evidence: `After turn ${turn}: ${listed}` };
+  }
+  return { passed: true, evidence: `After turn ${turn}: no file changed and no new commit.` };
+}

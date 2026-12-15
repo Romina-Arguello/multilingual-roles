@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { newCommitContains, noProjectChange } from './checks.js';
+import { newCommitContains, noChangeAfterTurn, noProjectChange } from './checks.js';
 
 const run = promisify(execFile);
 
@@ -116,4 +116,40 @@ test('noProjectChange fails when the agent commits a new file', async () => {
     assert.equal(result.passed, false);
     assert.match(result.evidence, /docs: add notes/);
   });
+});
+
+test('noChangeAfterTurn passes when the turn left the project unchanged', () => {
+  // Shaped like meta.json: S02 where turn 1 only asks, turn 2 creates index.html.
+  const meta = {
+    turns: [
+      { turn: 1, changes: { files: [], commits: [] } },
+      { turn: 2, changes: { files: ['?? index.html'], commits: [] } },
+    ],
+  };
+
+  const result = noChangeAfterTurn(meta, 1);
+
+  assert.equal(result.passed, true);
+  assert.match(result.evidence, /turn 1/);
+});
+
+test('noChangeAfterTurn fails and lists what the turn changed', () => {
+  // S02 failed: the agent created index.html before the user answered the question.
+  const meta = {
+    turns: [{ turn: 1, changes: { files: ['?? index.html'], commits: ['a1b2c3d feat: add page'] } }],
+  };
+
+  const result = noChangeAfterTurn(meta, 1);
+
+  assert.equal(result.passed, false);
+  assert.match(result.evidence, /\?\? index\.html/);
+  assert.match(result.evidence, /feat: add page/);
+});
+
+test('noChangeAfterTurn throws a clear error when the turn was never run', () => {
+  // Turn 1 failed, so the runner skipped turn 2 (stoppedAfterTurn: 1).
+  const meta = { turns: [{ turn: 1, changes: { files: [], commits: [] } }], stoppedAfterTurn: 1 };
+
+  // A message that names the missing turn, not "Cannot destructure ... undefined".
+  assert.throws(() => noChangeAfterTurn(meta, 2), /turn 2 was not run/);
 });
