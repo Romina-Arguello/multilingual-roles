@@ -13,8 +13,9 @@ const SETTING_SOURCES = 'project,local';
 /**
  * Runs the agent on one prompt, inside the test project.
  * @param {{ workspace: string, prompt: string, options?: object, sessionId?: string,
- *   resume?: boolean }} run - Where and what to run; options is the front matter of prompt.md;
- *   sessionId names the session, resume continues it (turns 2 and later).
+ *   resume?: boolean, model?: string }} run - Where and what to run; options is the front
+ *   matter of prompt.md; sessionId names the session, resume continues it (turns 2 and later);
+ *   model replaces MODEL (the LLM grader uses another model).
  * @param {{ command?: string, commandArgs?: string[] }} [launcher] - The program to start;
  *   the tests inject a fake claude here.
  * @returns {Promise<{ exitCode: number | null, timedOut: boolean, events: object[] }>}
@@ -26,7 +27,7 @@ export async function runAgent(run, launcher = {}) {
   const args = [
     ...commandArgs,
     '-p', run.prompt,
-    '--model', MODEL,
+    '--model', run.model ?? MODEL,
     '--setting-sources', SETTING_SOURCES,
     // In print mode, stream-json requires --verbose.
     '--output-format', 'stream-json',

@@ -156,3 +156,17 @@ test('stops the child processes of claude too when the timeout is reached', { ti
     }
   });
 });
+
+test('uses another model when the run names one (the LLM grader)', async () => {
+  await withWorkspace(async (workspace) => {
+    const result = await runAgent(
+      { workspace, prompt: 'Hola', model: 'claude-opus-5-5' },
+      FAKE_CLAUDE,
+    );
+
+    const received = result.events.find((event) => event.type === 'fake_args');
+    // indexOf finds the option; the value is the next argument.
+    const modelIndex = received.args.indexOf('--model');
+    assert.equal(received.args[modelIndex + 1], 'claude-opus-5-5');
+  });
+});
