@@ -1,0 +1,33 @@
+// Tests for the launcher of the LLM grader.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runGrader } from './grader.js';
+
+// Injected in place of the real claude: free, fast and deterministic.
+const FAKE_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
+};
+
+test('runs the grader in its folder with read-only tools and returns its final text', async () => {
+  const graderDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
+  try {
+    const reply = await runGrader({ graderDir, prompt: 'Grade task.md.' }, FAKE_CLAUDE);
+
+    // The text of the result event written by the fake claude.
+    assert.equal(reply.text, 'Fake reply.');
+    const init = reply.events.find((event) => event.type === 'system');
+    assert.equal(await realpath(init.cwd), await realpath(graderDir));
+    const { args } = reply.events.find((event) => event.type === 'fake_args');
+    // Value of an option: the argument right after its name.
+    const valueOf = (name) => args[args.indexOf(name) + 1];
+    assert.equal(valueOf('-p'), 'Grade task.md.');
+    assert.equal(valueOf('--model'), 'claude-opus-5-5');
+    assert.equal(valueOf('--tools'), 'Read,Glob,Grep');
+  } finally {
+    await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
