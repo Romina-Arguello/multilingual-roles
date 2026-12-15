@@ -6,6 +6,7 @@ const ITEM_START = '- **';
 const CONTINUATION = '  ';
 // After the identifier: the end of the bold text, or a space before a title.
 const AFTER_ID = /^[* ]/;
+const SECTION_REF = '§';
 
 /**
  * Returns a numbered section of the spec, from its heading up to the next
@@ -52,6 +53,32 @@ export function extractItem(spec, id) {
   );
   const end = next === -1 ? lines.length : next;
   return lines.slice(start, end).join('\n');
+}
+
+/**
+ * Returns the spec excerpts listed in a refs file, in the file's order.
+ * One reference per line: '§5' for a section, any other value (FR-007,
+ * EC-011, SC-004) for a requirement. Blank lines are ignored.
+ * @param {string} spec - The full content of the spec.
+ * @param {string} refsText - The content of a spec-refs.txt file.
+ * @returns {string} The excerpts, separated by a blank line.
+ * @throws {Error} When the file lists no reference, or a reference is unknown.
+ */
+export function excerptsFromRefs(spec, refsText) {
+  const refs = toLines(refsText)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  if (refs.length === 0) {
+    throw new Error('The refs file lists no spec reference.');
+  }
+
+  return refs
+    .map((ref) =>
+      ref.startsWith(SECTION_REF)
+        ? extractSection(spec, ref.slice(SECTION_REF.length))
+        : extractItem(spec, ref),
+    )
+    .join('\n\n');
 }
 
 /**

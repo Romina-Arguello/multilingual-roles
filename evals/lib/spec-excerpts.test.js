@@ -1,7 +1,7 @@
 // Tests for the spec excerpts given to the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractItem, extractSection } from './spec-excerpts.js';
+import { excerptsFromRefs, extractItem, extractSection } from './spec-excerpts.js';
 
 // A small spec with the same shape as docs/spec.md.
 const SPEC = [
@@ -48,4 +48,20 @@ test('rejects an item that does not exist', () => {
 
 test('does not match an item by the start of its identifier', () => {
   assert.throws(() => extractItem(SPEC, 'FR-00'), /FR-00/);
+});
+
+test('joins the excerpts listed in a refs file, in order', () => {
+  const refs = '§5\r\nFR-001\r\n\r\nEC-011\r\n';
+  assert.equal(
+    excerptsFromRefs(SPEC, refs),
+    [
+      extractSection(SPEC, '5'),
+      extractItem(SPEC, 'FR-001'),
+      extractItem(SPEC, 'EC-011'),
+    ].join('\n\n'),
+  );
+});
+
+test('rejects a refs file with no reference', () => {
+  assert.throws(() => excerptsFromRefs(SPEC, '\r\n  \r\n'), /no spec reference/);
 });
