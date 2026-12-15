@@ -1,10 +1,16 @@
 // Tests for the files prepared for the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { buildGraderTask, filterProject, renderProjectChanges } from './grader-input.js';
+import { basename, dirname, join } from 'node:path';
+import {
+  buildGraderTask,
+  filterProject,
+  prepareGraderFolder,
+  renderProjectChanges,
+} from './grader-input.js';
+import { renderRunTranscript } from './transcript.js';
 
 test('copies the final project without git data, the skill and AGENTS.md', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mr-filter-'));
@@ -137,4 +143,64 @@ test('summarizes the project changes recorded after each turn', () => {
     '- `abc1234 feat: add form`',
   ].join('\n');
   assert.equal(renderProjectChanges(turns), expected);
+});
+
+test('prepares a blind grader folder from a run folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mr-prepare-'));
+  let graderDir;
+  try {
+    // A two-turn run folder, as runOnce saves it.
+    const runDir = join(root, 'run-1');
+    const loadedCase = { prompt: 'Crea un formulario', followups: ['El público es francés'] };
+    const turns = [
+      { turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } },
+      { turn: 2, exitCode: 0, timedOut: false, changes: { files: ['?? index.html'], commits: [] } },
+    ];
+    const events = [
+      { type: 'assistant', message: { content: [{ type: 'text', text: '¿Para qué público?' }] } },
+    ];
+    await mkdir(join(runDir, 'project', '.git'), { recursive: true });
+    await writeFile(join(runDir, 'project', '.git', 'HEAD'), 'ref: refs/heads/main');
+    await writeFile(join(runDir, 'project', 'index.html'), '<form></form>');
+    await writeFile(join(runDir, 'meta.json'), JSON.stringify({ turns }));
+    // JSON Lines: one event per line; the same events for both turns, enough here.
+    for (const turn of [1, 2]) {
+      await writeFile(join(runDir, `turn-${turn}.jsonl`), `${JSON.stringify(events[0])}\n`);
+    }
+    const expectations = [
+      { id: '01-one-question', turn: 1, text: 'One question.', passed: null,
+        evidence: 'No script: left to the LLM grader.', source: 'llm' },
+    ];
+    const specExcerpts = '### FR-007 ...';
+
+    graderDir = await prepareGraderFolder({ loadedCase, runDir, expectations, specExcerpts });
+
+    // A fresh folder in the system temp folder, like the run workspaces.
+    assert.match(basename(graderDir), /^mr-grade-/);
+    const files = (await readdir(graderDir, { recursive: true }))
+      .map((path) => path.replaceAll('\\', '/'))
+      .sort();
+    assert.deepEqual(files, [
+      'changes.md',
+      'project',
+      'project/index.html',
+      'task.md',
+      'transcript.md',
+    ]);
+    // Each file is the output of the pure function already tested above.
+    const read = (name) => readFile(join(graderDir, name), 'utf8');
+    assert.equal(
+      await read('transcript.md'),
+      renderRunTranscript([
+        { prompt: 'Crea un formulario', events },
+        { prompt: 'El público es francés', events },
+      ]),
+    );
+    assert.equal(await read('changes.md'), renderProjectChanges(turns));
+    assert.equal(await read('task.md'), buildGraderTask({ expectations, specExcerpts }));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    // undefined: prepareGraderFolder failed before creating its folder, nothing to delete.
+    if (graderDir !== undefined) await rm(graderDir, { recursive: true, force: true });
+  }
 });
