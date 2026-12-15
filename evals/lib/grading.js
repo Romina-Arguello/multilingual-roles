@@ -41,6 +41,24 @@ export async function gradeRun({ loadedCase, caseChecks, runDir }) {
 }
 
 /**
+ * Reads a file of the final project of a run, for the checks of a case.
+ * @param {{ projectDir: string }} run - The run context.
+ * @param {string} file - Path relative to the project, e.g. "contact.html".
+ * @returns {Promise<string | undefined>} The content, or undefined if the file is missing
+ *   (the agent did not create it: an answer for the check, not a crash).
+ */
+export async function readProjectFile(run, file) {
+  try {
+    // "return await" (not just "return"): a rejection is caught here, not by the caller.
+    return await readFile(join(run.projectDir, file), 'utf8');
+  } catch (error) {
+    // Only "file not found" means "missing"; any other error is real.
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/**
  * Throws if a key of the dispatch table matches no assertion of the turn: without this
  * guard, a typo in checks.js would silently send the assertion to the LLM grader.
  * @param {{ turn: number, graders: { id: string }[], checks: Object<string, Function> }} group

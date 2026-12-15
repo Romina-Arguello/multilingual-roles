@@ -1,10 +1,10 @@
 // Tests for the grading engine: runs the deterministic checks of a case on one run folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gradeRun } from './grading.js';
+import { gradeRun, readProjectFile } from './grading.js';
 
 /**
  * Runs a test body in a fresh run folder that holds a meta.json, like
@@ -134,5 +134,18 @@ test('gradeRun rejects a check whose id matches no assertion of its turn', async
       gradeRun({ loadedCase, caseChecks, runDir }),
       /07-comit-created/,
     );
+  });
+});
+
+test('readProjectFile returns the content of a project file, or undefined if it is missing', async () => {
+  await withRunDir({ turns: [] }, async (runDir) => {
+    // The run context, as gradeRun builds it: project/ is the copy of the final project.
+    const run = { runDir, projectDir: join(runDir, 'project'), meta: { turns: [] } };
+    await mkdir(run.projectDir);
+    await writeFile(join(run.projectDir, 'contact.html'), '<button>Enregistrer</button>');
+
+    assert.equal(await readProjectFile(run, 'contact.html'), '<button>Enregistrer</button>');
+    // A missing file is an answer ("the agent did not create it"), not a crash.
+    assert.equal(await readProjectFile(run, 'missing.html'), undefined);
   });
 });
