@@ -12,6 +12,12 @@ const FAKE_CLAUDE = {
   commandArgs: [join(import.meta.dirname, 'test-doubles', 'fake-claude.js')],
 };
 
+// Never ends by itself (60 s timer): only a timeout stops it.
+const SLOW_CLAUDE = {
+  command: process.execPath,
+  commandArgs: [join(import.meta.dirname, 'test-doubles', 'slow-claude.js')],
+};
+
 // Same, but exits with code 1 and writes no result event.
 const FAILING_CLAUDE = {
   command: process.execPath,
@@ -45,6 +51,20 @@ test('rejects with a clear error when the grader fails', async () => {
       runGrader({ graderDir, prompt: 'Grade task.md.' }, FAILING_CLAUDE),
       // A regex on the message: the error says who failed and how.
       /The LLM grader failed \(exit code 1\)/,
+    );
+  } finally {
+    await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+// The node:test timeout fails the test instead of letting it hang if the stop does not work.
+test('rejects with a clear error when the grader times out', { timeout: 10_000 }, async () => {
+  const graderDir = await mkdtemp(join(tmpdir(), 'mr-grade-'));
+  try {
+    await assert.rejects(
+      // timeoutSeconds: 1 instead of the default, so that the test stays fast.
+      runGrader({ graderDir, prompt: 'Grade task.md.', timeoutSeconds: 1 }, SLOW_CLAUDE),
+      /The LLM grader timed out after 1 s/,
     );
   } finally {
     await rm(graderDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
