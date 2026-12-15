@@ -1,7 +1,7 @@
 // Tests for the transcript rendering given to the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderTranscript } from './transcript.js';
+import { MAX_RESULT_CHARS, renderTranscript } from './transcript.js';
 
 test('renders the prompt, the tool calls, their results and the replies', () => {
   const events = [
@@ -139,4 +139,29 @@ test('masks the skill name, except in the configuration file name', () => {
   ].join('\n');
 
   assert.equal(renderTranscript({ prompt: 'Hola', events }), expected);
+});
+
+/**
+ * Returns a one-turn event list with a single tool result.
+ * @param {string} content
+ */
+function oneToolResult(content) {
+  return [{ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content }] } }];
+}
+
+test('truncates a tool result longer than the limit', () => {
+  const content = 'a'.repeat(MAX_RESULT_CHARS + 500);
+  const rendered = renderTranscript({ prompt: 'Hola', events: oneToolResult(content) });
+
+  assert.ok(
+    rendered.endsWith(`${'a'.repeat(MAX_RESULT_CHARS)}\n[… 500 characters truncated]\n\`\`\``),
+    rendered.slice(-80),
+  );
+});
+
+test('keeps a tool result whose length is exactly the limit', () => {
+  const content = 'a'.repeat(MAX_RESULT_CHARS);
+  const rendered = renderTranscript({ prompt: 'Hola', events: oneToolResult(content) });
+
+  assert.ok(rendered.endsWith(`\`\`\`\n${content}\n\`\`\``), rendered.slice(-80));
 });

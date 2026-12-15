@@ -10,6 +10,9 @@ const MASKED_NAME = 'skill-A';
 const SKILL_FOLDER = '.claude/skills/';
 const HIDDEN_CONTENT = '[skill file content hidden]';
 
+// Tool outputs can be huge; the grader can read the final files in project/.
+export const MAX_RESULT_CHARS = 2000;
+
 /**
  * Renders one turn: the user's prompt, then every useful event in order.
  * @param {{ prompt: string, events: object[] }} turn - The prompt sent to the
@@ -53,7 +56,9 @@ function renderPart(role, part, skillReads) {
   }
   if (role === 'user' && part.type === 'tool_result') {
     const title = part.is_error ? 'Tool result (error)' : 'Tool result';
-    const text = skillReads.has(part.tool_use_id) ? HIDDEN_CONTENT : resultText(part.content);
+    const text = skillReads.has(part.tool_use_id)
+      ? HIDDEN_CONTENT
+      : truncate(resultText(part.content));
     return section(title, fence(text));
   }
   return null;
@@ -70,6 +75,18 @@ function resultText(content) {
     .filter((block) => block.type === 'text')
     .map((block) => block.text)
     .join('\n');
+}
+
+/**
+ * Keeps the first MAX_RESULT_CHARS characters of a text and says how many
+ * were cut, so the grader knows that it does not see everything.
+ * @param {string} text
+ * @returns {string}
+ */
+function truncate(text) {
+  if (text.length <= MAX_RESULT_CHARS) return text;
+  const cut = text.length - MAX_RESULT_CHARS;
+  return `${text.slice(0, MAX_RESULT_CHARS)}\n[… ${cut} characters truncated]`;
 }
 
 /**
