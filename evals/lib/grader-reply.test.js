@@ -111,3 +111,23 @@ test('rejects malformed verdicts', () => {
     /The verdict for turn 2 · 01-save-label has no evidence/,
   );
 });
+
+test('rejects an eval_feedback that does not follow the skill-creator schema', () => {
+  const replyWithFeedback = (eval_feedback) =>
+    ['```json', JSON.stringify({ verdicts: [SPANISH, LABEL], eval_feedback }), '```'].join('\n');
+  const message = /The eval_feedback of the grader reply does not follow the schema/;
+
+  // A plain text instead of { suggestions, overall }.
+  assert.throws(() => parseGraderReply(replyWithFeedback('Looks fine.'), TO_GRADE), message);
+  // No overall note.
+  assert.throws(() => parseGraderReply(replyWithFeedback({ suggestions: [] }), TO_GRADE), message);
+  // A suggestion without its reason.
+  assert.throws(
+    () =>
+      parseGraderReply(
+        replyWithFeedback({ suggestions: [{ assertion: 'The agent replies in Spanish.' }], overall: 'Ok.' }),
+        TO_GRADE,
+      ),
+    message,
+  );
+});

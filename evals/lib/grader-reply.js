@@ -45,6 +45,7 @@ function parseJsonBlock(reply) {
 /**
  * Checks the types of the grader's answer. passed is a strict boolean: the grader
  * decides what the script left undecided, so it may not answer null itself.
+ * eval_feedback is optional, but must follow the skill-creator schema when present.
  * @param {unknown} parsed - The parsed json block.
  * @throws {Error} On the first malformed verdict.
  */
@@ -65,6 +66,28 @@ function assertWellFormed(parsed) {
       throw new Error(`The verdict for ${assertionKey(verdict)} has no evidence.`);
     }
   }
+  if (parsed.eval_feedback !== undefined && !isEvalFeedback(parsed.eval_feedback)) {
+    throw new Error(
+      'The eval_feedback of the grader reply does not follow the schema: ' +
+        '{ suggestions: [{ assertion, reason }], overall }.',
+    );
+  }
+}
+
+/**
+ * Tells whether a value has the eval_feedback shape of the skill-creator schema.
+ * @param {unknown} feedback
+ * @returns {boolean}
+ */
+function isEvalFeedback(feedback) {
+  return (
+    Array.isArray(feedback?.suggestions) &&
+    feedback.suggestions.every(
+      (suggestion) =>
+        typeof suggestion?.assertion === 'string' && typeof suggestion?.reason === 'string',
+    ) &&
+    typeof feedback.overall === 'string'
+  );
 }
 
 /**
