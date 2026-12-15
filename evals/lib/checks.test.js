@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -62,5 +62,21 @@ test('newCommitContains fails when a later commit deletes the file', async () =>
 
     assert.equal(result.passed, false);
     assert.match(result.evidence, /contact\.html/);
+  });
+});
+
+test('newCommitContains throws when the project folder has no .git, even inside a repository', async () => {
+  await withProject(async (parentDir, git) => {
+    // The parent repository has a commit with contact.html, like the skill repository
+    // that contains evals/results/.
+    await writeFile(join(parentDir, 'contact.html'), '<form></form>');
+    await git(['add', 'contact.html']);
+    await git(['commit', '--quiet', '-m', 'feat: add contact form']);
+    // A copy of project/ whose .git is missing: Git would search the parent folders.
+    const brokenProjectDir = join(parentDir, 'project');
+    await mkdir(brokenProjectDir);
+
+    // An error, not a verdict: the runner is broken, the agent is not to blame.
+    await assert.rejects(newCommitContains(brokenProjectDir, 'contact.html'));
   });
 });
