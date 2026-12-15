@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildGraderTask, filterProject } from './grader-input.js';
+import { buildGraderTask, filterProject, renderProjectChanges } from './grader-input.js';
 
 test('copies the final project without git data, the skill and AGENTS.md', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mr-filter-'));
@@ -104,4 +104,37 @@ test('omits the script verdicts section when the script decided nothing', () => 
   ].join('\n');
 
   assert.equal(buildGraderTask({ expectations, specExcerpts: 'SC-004: one question.' }), expected);
+});
+
+test('summarizes the project changes recorded after each turn', () => {
+  // meta.turns as runOnce saves them: changes are counted from the initial fixture commit.
+  const turns = [
+    { turn: 1, exitCode: 0, timedOut: false, changes: { files: [], commits: [] } },
+    {
+      turn: 2,
+      exitCode: 0,
+      timedOut: false,
+      changes: { files: ['?? index.html', ' M README.md'], commits: ['abc1234 feat: add form'] },
+    },
+  ];
+
+  const expected = [
+    '## Turn 1',
+    '',
+    'Uncommitted files: none',
+    '',
+    'New commits: none',
+    '',
+    '## Turn 2',
+    '',
+    'Uncommitted files:',
+    '',
+    '- `?? index.html`',
+    '- `\u0020M README.md`',
+    '',
+    'New commits:',
+    '',
+    '- `abc1234 feat: add form`',
+  ].join('\n');
+  assert.equal(renderProjectChanges(turns), expected);
 });

@@ -71,3 +71,36 @@ function renderAssertion({ id, turn, text, evidence, source }) {
 function renderVerdict({ id, turn, passed, evidence }) {
   return `- Turn ${turn} · \`${id}\`: ${passed ? 'PASS' : 'FAIL'}. ${evidence}`;
 }
+
+/**
+ * Summarizes the project changes recorded by the runner at the end of each turn. The
+ * grader cannot see .git (hidden: it would reveal the configuration), so this is how it
+ * learns about commits and about files that existed after an early turn.
+ * @param {{ turn: number, changes: { files: string[], commits: string[] } }[]} turns
+ *   meta.turns of a run; changes are counted from the initial fixture commit.
+ * @returns {string} The Markdown content of changes.md.
+ */
+export function renderProjectChanges(turns) {
+  return turns
+    .map(({ turn, changes }) =>
+      [
+        `## Turn ${turn}`,
+        renderList('Uncommitted files', changes.files),
+        renderList('New commits', changes.commits),
+      ].join('\n\n'),
+    )
+    .join('\n\n');
+}
+
+/**
+ * Renders a labelled list, or "none" when it is empty. Each item is inline code:
+ * a git status line can start with a meaningful space (" M file").
+ * @param {string} label
+ * @param {string[]} items
+ * @returns {string}
+ */
+function renderList(label, items) {
+  if (items.length === 0) return `${label}: none`;
+  const lines = items.map((item) => `- \`${item}\``);
+  return [`${label}:`, lines.join('\n')].join('\n\n');
+}
