@@ -21,3 +21,29 @@ export async function filterProject(source, target) {
     filter: (path) => !HIDDEN_PATHS.has(relative(source, path)),
   });
 }
+
+/**
+ * Builds the task given to the LLM grader: the assertions the script left undecided.
+ * Assertions decided by the script (true or false) are not asked again: they are final.
+ * @param {{ expectations: { id: string, turn: number, text: string, passed: boolean | null,
+ *   evidence: string, source: 'script' | 'llm' }[] }} params - From gradeRun.
+ * @returns {string} The Markdown content of task.md.
+ */
+export function buildGraderTask({ expectations }) {
+  const blocks = expectations
+    .filter((expectation) => expectation.passed === null)
+    .map(renderAssertion);
+  return ['## Assertions to grade', ...blocks].join('\n\n');
+}
+
+/**
+ * Renders one assertion to grade. The evidence of an undecided script is given as a
+ * hint, not as a verdict; an assertion without a script gets no hint.
+ * @param {{ id: string, turn: number, text: string, evidence: string, source: string }} expectation
+ * @returns {string}
+ */
+function renderAssertion({ id, turn, text, evidence, source }) {
+  const lines = [`### Turn ${turn} · \`${id}\``, text];
+  if (source === 'script') lines.push(`Script hint (undecided): ${evidence}`);
+  return lines.join('\n\n');
+}

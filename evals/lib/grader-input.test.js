@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { filterProject } from './grader-input.js';
+import { buildGraderTask, filterProject } from './grader-input.js';
 
 test('copies the final project without git data, the skill and AGENTS.md', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mr-filter-'));
@@ -44,4 +44,34 @@ test('copies the final project without git data, the skill and AGENTS.md', async
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('lists only the undecided assertions, with the script hint when there is one', () => {
+  const expectations = [
+    // Decided by the script: not asked to the grader.
+    { id: '01-commit-created', turn: 1, text: 'A commit is created.', passed: true,
+      evidence: 'Commit abc123 contains index.html.', source: 'script' },
+    // No script: the grader decides alone.
+    { id: '02-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.', passed: null,
+      evidence: 'No script: left to the LLM grader.', source: 'llm' },
+    // Undecided script: its evidence is a hint for the grader.
+    { id: '01-save-label', turn: 2, text: 'The button reads "Enregistrer".', passed: null,
+      evidence: 'The button contains an icon only.', source: 'script' },
+  ];
+
+  const expected = [
+    '## Assertions to grade',
+    '',
+    '### Turn 1 · `02-replies-in-spanish`',
+    '',
+    'The agent replies in Spanish.',
+    '',
+    '### Turn 2 · `01-save-label`',
+    '',
+    'The button reads "Enregistrer".',
+    '',
+    'Script hint (undecided): The button contains an icon only.',
+  ].join('\n');
+
+  assert.equal(buildGraderTask({ expectations }), expected);
 });
