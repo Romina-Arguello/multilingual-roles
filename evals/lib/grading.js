@@ -1,9 +1,11 @@
 // Grading engine: runs the deterministic checks of a case on one run folder, and marks
 // every other assertion as left to the LLM grader.
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const DELEGATED_EVIDENCE = 'No script: left to the LLM grader.';
+const CHECKS_FILE = 'checks.js';
 
 /**
  * Grades the assertions of one run with the scripts of its case.
@@ -38,6 +40,36 @@ export async function gradeRun({ loadedCase, caseChecks, runDir }) {
     }
   }
   return results;
+}
+
+/**
+ * Loads the dispatch tables of a case from its checks.js, and checks their keys.
+ * @param {string} caseDir - Absolute path of the case folder.
+ * @param {{ graders: { id: string }[], gradersTurn2: { id: string }[] }} loadedCase
+ *   From loadCase.
+ * @returns {Promise<{ checks: Object<string, Function>, checksTurn2: Object<string, Function> }>}
+ *   Empty tables when the case has no checks.js (every assertion goes to the LLM grader).
+ * @throws {Error} If a key of a table matches no assertion of its turn.
+ */
+export async function loadCaseChecks(caseDir, loadedCase) {
+  const checksPath = join(caseDir, CHECKS_FILE);
+  try {
+    await access(checksPath);
+  } catch (error) {
+    if (error.code === 'ENOENT') return { checks: {}, checksTurn2: {} };
+    throw error;
+  }
+
+  // Dynamic import: import() as a function, at run time, with a path known only now.
+  // It takes a URL, and a Windows path (C:\Users\...) is not one:
+  // pathToFileURL turns it into file:///C:/Users/...
+  const module = await import(pathToFileURL(checksPath).href);
+  // ??: a case may export only one of the two tables.
+  const caseChecks = { checks: module.checks ?? {}, checksTurn2: module.checksTurn2 ?? {} };
+
+  assertKnownIds({ turn: 1, graders: loadedCase.graders, checks: caseChecks.checks });
+  assertKnownIds({ turn: 2, graders: loadedCase.gradersTurn2, checks: caseChecks.checksTurn2 });
+  return caseChecks;
 }
 
 /**

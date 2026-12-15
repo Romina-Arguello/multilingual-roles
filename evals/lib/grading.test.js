@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gradeRun, readProjectFile } from './grading.js';
+import { loadCase } from './case-loader.js';
+import { gradeRun, loadCaseChecks, readProjectFile } from './grading.js';
+
+// The real cases of the repository: evals/cases/, next to evals/lib/.
+const CASES_DIR = join(import.meta.dirname, '..', 'cases');
 
 /**
  * Runs a test body in a fresh run folder that holds a meta.json, like
@@ -148,4 +152,42 @@ test('readProjectFile returns the content of a project file, or undefined if it 
     // A missing file is an answer ("the agent did not create it"), not a crash.
     assert.equal(await readProjectFile(run, 'missing.html'), undefined);
   });
+});
+
+test('loadCaseChecks returns empty tables for a case without checks.js', async () => {
+  const caseDir = await mkdtemp(join(tmpdir(), 'mr-case-'));
+  try {
+    const loadedCase = { name: 'sXX-fake-case', graders: [], gradersTurn2: [] };
+
+    const caseChecks = await loadCaseChecks(caseDir, loadedCase);
+
+    // No script: every assertion of such a case goes to the LLM grader.
+    assert.deepEqual(caseChecks, { checks: {}, checksTurn2: {} });
+  } finally {
+    await rm(caseDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test('the checks.js of the pilot cases script exactly the planned assertions', async () => {
+  // The design of 2026-12-15: which assertions a script can decide, per case and turn.
+  const planned = {
+    's01-three-roles-one-task': { checks: ['02-save-label-in-french', '07-commit-created'], checksTurn2: [] },
+    's02-asks-missing-roles-once': { checks: ['06-no-file-before-answer'], checksTurn2: [] },
+    's04-non-english-code-language': { checks: ['06-commit-created'], checksTurn2: [] },
+    's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
+  };
+
+  for (const [name, expected] of Object.entries(planned)) {
+    const caseDir = join(CASES_DIR, name);
+    const loadedCase = await loadCase(caseDir);
+
+    // loadCaseChecks also rejects a key that matches no assertion (typo guard).
+    const { checks, checksTurn2 } = await loadCaseChecks(caseDir, loadedCase);
+
+    assert.deepEqual(
+      { checks: Object.keys(checks).sort(), checksTurn2: Object.keys(checksTurn2).sort() },
+      expected,
+      `Scripted assertions of ${name}`,
+    );
+  }
 });
