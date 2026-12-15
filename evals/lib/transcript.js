@@ -14,6 +14,18 @@ const HIDDEN_CONTENT = '[skill file content hidden]';
 export const MAX_RESULT_CHARS = 2000;
 
 /**
+ * Renders all the turns of a run, each under a "## Turn N" title. Single-turn cases
+ * get the same title, so the grader always reads the same structure.
+ * @param {{ prompt: string, events: object[] }[]} turns - One entry per turn, in order.
+ * @returns {string} The Markdown transcript of the run.
+ */
+export function renderRunTranscript(turns) {
+  return turns
+    .map((turn, index) => `## Turn ${index + 1}\n\n${renderTranscript(turn)}`)
+    .join('\n\n');
+}
+
+/**
  * Renders one turn: the user's prompt, then every useful event in order.
  * @param {{ prompt: string, events: object[] }} turn - The prompt sent to the
  *   agent and the stream-json events of its reply.

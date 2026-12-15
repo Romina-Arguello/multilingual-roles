@@ -1,7 +1,7 @@
 // Tests for the transcript rendering given to the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_RESULT_CHARS, renderTranscript } from './transcript.js';
+import { MAX_RESULT_CHARS, renderRunTranscript, renderTranscript } from './transcript.js';
 
 test('renders the prompt, the tool calls, their results and the replies', () => {
   const events = [
@@ -164,4 +164,36 @@ test('keeps a tool result whose length is exactly the limit', () => {
   const rendered = renderTranscript({ prompt: 'Hola', events: oneToolResult(content) });
 
   assert.ok(rendered.endsWith(`\`\`\`\n${content}\n\`\`\``), rendered.slice(-80));
+});
+
+test('renders every turn of a run under its own title', () => {
+  const reply = (text) => [{ type: 'assistant', message: { content: [{ type: 'text', text }] } }];
+  const turns = [
+    { prompt: 'Crea la página.', events: reply('¿En qué idioma está el público?') },
+    { prompt: 'En francés.', events: reply('Listo.') },
+  ];
+
+  const expected = [
+    '## Turn 1',
+    '',
+    '### User',
+    '',
+    'Crea la página.',
+    '',
+    '### Assistant',
+    '',
+    '¿En qué idioma está el público?',
+    '',
+    '## Turn 2',
+    '',
+    '### User',
+    '',
+    'En francés.',
+    '',
+    '### Assistant',
+    '',
+    'Listo.',
+  ].join('\n');
+
+  assert.equal(renderRunTranscript(turns), expected);
 });
