@@ -22,8 +22,15 @@ export function parseCalibration(markdown) {
   let currentRun;
   let currentTurn;
   let current;
+  // Lines of the evidence being read, or undefined outside an evidence.
+  let evidenceLines;
 
   for (const line of markdown.split(/\r?\n/)) {
+    // A heading always ends the evidence being read.
+    if (line.startsWith('#')) {
+      evidenceLines = undefined;
+    }
+
     const runMatch = RUN_HEADING.exec(line);
     if (runMatch) {
       const [, caseName, config, run] = runMatch;
@@ -48,6 +55,13 @@ export function parseCalibration(markdown) {
       continue;
     }
 
+    // An evidence runs until the next heading, blank lines included.
+    if (evidenceLines !== undefined) {
+      evidenceLines.push(line);
+      current.evidence = evidenceLines.join('\n').trim();
+      continue;
+    }
+
     const verdictMatch = VERDICT_LINE.exec(line);
     if (verdictMatch) {
       current.verdict = verdictMatch[1].trim();
@@ -56,6 +70,7 @@ export function parseCalibration(markdown) {
 
     const evidenceMatch = EVIDENCE_LINE.exec(line);
     if (evidenceMatch) {
+      evidenceLines = [evidenceMatch[1]];
       current.evidence = evidenceMatch[1].trim();
       continue;
     }

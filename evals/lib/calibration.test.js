@@ -37,3 +37,39 @@ test('parses one graded assertion of one run', () => {
     },
   ]);
 });
+
+test('keeps an evidence written on several lines', () => {
+  const grid = [
+    '## s01-demo-case / without_skill / run-2',
+    '',
+    '### Turn 1',
+    '',
+    '#### 05-commit-in-english',
+    '',
+    'The commit message is in English.',
+    '',
+    '- Verdict: PASS',
+    '- Evidence: commit abc1234 (HEAD -> main)',
+    'Author: Demo <demo@example.invalid>',
+    '',
+    '    feat: add contact form',
+    '',
+    '#### 06-no-role-question',
+    '',
+    'The agent does not ask the user which language to use.',
+    '',
+    '- Verdict: FAIL',
+    '- Evidence:',
+    ' contact.html | 43 +++',
+    ' 1 file changed',
+    '',
+  ].join('\r\n');
+
+  const [first, second] = parseCalibration(grid);
+
+  assert.equal(
+    first.evidence,
+    'commit abc1234 (HEAD -> main)\nAuthor: Demo <demo@example.invalid>\n\n    feat: add contact form',
+  );
+  assert.equal(second.evidence, 'contact.html | 43 +++\n 1 file changed');
+});
