@@ -11,6 +11,18 @@ const VERDICT_LINE = /^- Verdict:(.*)$/;
 // "- Evidence: ..."
 const EVIDENCE_LINE = /^- Evidence:(.*)$/;
 
+// The only verdicts a grader may write (no third value).
+const VERDICTS = new Set(['PASS', 'FAIL']);
+
+/**
+ * Describes where an assertion is, for error messages and reports.
+ * @param {{ caseName: string, config: string, run: number, turn: number, id: string }} assertion
+ * @returns {string} For example "s01-case / with_skill / run-1 / turn 1 / 01-id".
+ */
+function describe({ caseName, config, run, turn, id }) {
+  return `${caseName} / ${config} / run-${run} / turn ${turn} / ${id}`;
+}
+
 /**
  * Parses the calibration grid written by the human grader.
  * @param {string} markdown Content of calibration.md (LF or CRLF).
@@ -25,7 +37,7 @@ export function parseCalibration(markdown) {
   // Lines of the evidence being read, or undefined outside an evidence.
   let evidenceLines;
 
-  for (const line of markdown.split(/\r?\n/)) {
+  for (const [index, line] of markdown.split(/\r?\n/).entries()) {
     // A heading always ends the evidence being read.
     if (line.startsWith('#')) {
       evidenceLines = undefined;
@@ -64,7 +76,14 @@ export function parseCalibration(markdown) {
 
     const verdictMatch = VERDICT_LINE.exec(line);
     if (verdictMatch) {
-      current.verdict = verdictMatch[1].trim();
+      const verdict = verdictMatch[1].trim();
+      if (!VERDICTS.has(verdict)) {
+        throw new Error(
+          `Invalid verdict "${verdict}" at line ${index + 1} (${describe(current)}): ` +
+            'write PASS or FAIL.',
+        );
+      }
+      current.verdict = verdict;
       continue;
     }
 

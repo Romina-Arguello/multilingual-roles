@@ -73,3 +73,24 @@ test('keeps an evidence written on several lines', () => {
   );
   assert.equal(second.evidence, 'contact.html | 43 +++\n 1 file changed');
 });
+
+test('rejects a verdict that is neither PASS nor FAIL', () => {
+  const grid = [
+    '## s04-demo-case / with_skill / run-1',
+    '',
+    '### Turn 1',
+    '',
+    '#### 02-identifiers-in-french',
+    '',
+    'Identifiers are in French.',
+    '',
+    '- Verdict: Maybe',
+    '- Evidence: not sure',
+  ].join('\r\n');
+
+  assert.throws(() => parseCalibration(grid), {
+    message:
+      'Invalid verdict "Maybe" at line 9 (s04-demo-case / with_skill / run-1 / turn 1 / ' +
+      '02-identifiers-in-french): write PASS or FAIL.',
+  });
+});
