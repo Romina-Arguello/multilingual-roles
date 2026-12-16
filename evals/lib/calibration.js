@@ -36,6 +36,8 @@ export function parseCalibration(markdown) {
   let current;
   // Lines of the evidence being read, or undefined outside an evidence.
   let evidenceLines;
+  // Line number of each assertion heading, for error messages.
+  const headingLines = new Map();
 
   for (const [index, line] of markdown.split(/\r?\n/).entries()) {
     // A heading always ends the evidence being read.
@@ -60,6 +62,7 @@ export function parseCalibration(markdown) {
     if (assertionMatch) {
       current = { ...currentRun, turn: currentTurn, id: assertionMatch[1] };
       assertions.push(current);
+      headingLines.set(current, index + 1);
       continue;
     }
 
@@ -98,6 +101,15 @@ export function parseCalibration(markdown) {
     if (current.text === undefined && line.trim() !== '') {
       current.text = line.trim();
     }
+  }
+
+  // A missing line can only be detected once the whole grid is read.
+  const unverdicted = assertions.find((assertion) => assertion.verdict === undefined);
+  if (unverdicted !== undefined) {
+    throw new Error(
+      `Missing verdict for the assertion at line ${headingLines.get(unverdicted)} ` +
+        `(${describe(unverdicted)}): add "- Verdict: PASS" or "- Verdict: FAIL".`,
+    );
   }
 
   return assertions;

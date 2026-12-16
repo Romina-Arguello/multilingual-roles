@@ -94,3 +94,30 @@ test('rejects a verdict that is neither PASS nor FAIL', () => {
       '02-identifiers-in-french): write PASS or FAIL.',
   });
 });
+
+test('rejects an assertion without a verdict line', () => {
+  const grid = [
+    '## s04-demo-case / with_skill / run-1',
+    '',
+    '### Turn 1',
+    '',
+    '#### 02-identifiers-in-french',
+    '',
+    'Identifiers are in French.',
+    '',
+    '- Evidence: forgot the verdict',
+    '',
+    '#### 03-comments-in-french',
+    '',
+    'Comments are in French.',
+    '',
+    '- Verdict: PASS',
+    '- Evidence: // Vérifie le format',
+  ].join('\r\n');
+
+  assert.throws(() => parseCalibration(grid), {
+    message:
+      'Missing verdict for the assertion at line 5 (s04-demo-case / with_skill / run-1 / turn 1 / ' +
+      '02-identifiers-in-french): add "- Verdict: PASS" or "- Verdict: FAIL".',
+  });
+});
