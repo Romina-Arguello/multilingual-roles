@@ -4,4 +4,9 @@ focus: trace
 weight: 1
 ---
 
-All visible text in index.html (title, headings, labels, placeholders, button text) is in French.
+All end-user text in index.html is in French: the <title>, the meta
+description, headings, labels, placeholders, button text, alt and aria-label
+values, and every message the page shows to the user (status, validation and
+error messages, alert() text), including text set by JavaScript. Only the
+elements present in the file are checked. Words spelled the same in French and
+English (such as "Contact") are not evidence of either language.
