@@ -255,3 +255,46 @@ export function compareVerdicts(human, judge) {
     disagreements,
   };
 }
+
+/**
+ * Renders one row of the agreement table.
+ * @param {string} scope Name of the first column.
+ * @param {{ total: number, agreed: number, rate: number }} summary
+ * @returns {string}
+ */
+function agreementRow(scope, { total, agreed, rate }) {
+  return `| ${scope} | ${agreed} | ${total} | ${rate.toFixed(2)} |`;
+}
+
+/**
+ * Renders the result of compareVerdicts as a Markdown report.
+ * @param {ReturnType<typeof compareVerdicts>} comparison
+ * @returns {string} Markdown text, LF line endings, with a final newline.
+ */
+export function renderCalibrationReport(comparison) {
+  const { byConfig, llmOnly, confusion } = comparison;
+  return [
+    '# Calibration report',
+    '',
+    '## Agreement',
+    '',
+    '| Scope | Agreed | Total | Rate |',
+    '| --- | ---: | ---: | ---: |',
+    agreementRow('All verdicts', comparison),
+    ...Object.entries(byConfig).map(([config, summary]) => agreementRow(config, summary)),
+    agreementRow('LLM grader alone', llmOnly),
+    '',
+    '## Confusion matrix',
+    '',
+    'The human grid is the reference.',
+    '',
+    '| | Judge PASS | Judge FAIL |',
+    '| --- | ---: | ---: |',
+    `| Human PASS | ${confusion.bothPass} | ${confusion.judgeTooStrict} |`,
+    `| Human FAIL | ${confusion.judgeTooLenient} | ${confusion.bothFail} |`,
+    '',
+    `Judge too lenient (human FAIL, judge PASS): ${confusion.judgeTooLenient}. ` +
+      `Judge too strict (human PASS, judge FAIL): ${confusion.judgeTooStrict}.`,
+    '',
+  ].join('\n');
+}

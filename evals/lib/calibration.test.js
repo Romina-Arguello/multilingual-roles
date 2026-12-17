@@ -1,7 +1,7 @@
 // Tests for the comparison between the human calibration grid and the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVerdicts, parseCalibration } from './calibration.js';
+import { compareVerdicts, parseCalibration, renderCalibrationReport } from './calibration.js';
 
 // A small grid with the same shape as results/<launch>/calibration.md.
 const GRID = [
@@ -308,4 +308,48 @@ test('counts the verdicts in a confusion matrix, the human grid being the refere
     judgeTooLenient: 2,
     judgeTooStrict: 1,
   });
+});
+
+test('renders the agreement rates and the confusion matrix as Markdown', () => {
+  // A comparison in the shape returned by compareVerdicts (numbers of a 52-verdict grid).
+  const comparison = {
+    total: 52,
+    agreed: 47,
+    rate: 0.9,
+    byConfig: {
+      with_skill: { total: 26, agreed: 25, rate: 0.96 },
+      without_skill: { total: 26, agreed: 22, rate: 0.85 },
+    },
+    llmOnly: { total: 35, agreed: 30, rate: 0.86 },
+    confusion: { bothPass: 30, bothFail: 17, judgeTooLenient: 3, judgeTooStrict: 2 },
+    disagreements: [],
+  };
+
+  assert.equal(
+    renderCalibrationReport(comparison),
+    [
+      '# Calibration report',
+      '',
+      '## Agreement',
+      '',
+      '| Scope | Agreed | Total | Rate |',
+      '| --- | ---: | ---: | ---: |',
+      '| All verdicts | 47 | 52 | 0.90 |',
+      '| with_skill | 25 | 26 | 0.96 |',
+      '| without_skill | 22 | 26 | 0.85 |',
+      '| LLM grader alone | 30 | 35 | 0.86 |',
+      '',
+      '## Confusion matrix',
+      '',
+      'The human grid is the reference.',
+      '',
+      '| | Judge PASS | Judge FAIL |',
+      '| --- | ---: | ---: |',
+      '| Human PASS | 30 | 2 |',
+      '| Human FAIL | 3 | 17 |',
+      '',
+      'Judge too lenient (human FAIL, judge PASS): 3. Judge too strict (human PASS, judge FAIL): 2.',
+      '',
+    ].join('\n'),
+  );
 });
