@@ -136,7 +136,8 @@ function humanVerdict(id, text, verdict, evidence = 'human evidence') {
   };
 }
 
-// One judge verdict: an expectation of grading.json, with the run it belongs to.
+// One judge verdict: an expectation of grading.json, with the run it belongs to
+// and whether a script decided it (from script-grading.json).
 function judgeVerdict(text, passed, evidence = 'judge evidence') {
   return {
     caseName: 's04-demo-case',
@@ -145,6 +146,7 @@ function judgeVerdict(text, passed, evidence = 'judge evidence') {
     text,
     passed,
     evidence,
+    decidedByScript: false,
   };
 }
 
@@ -260,4 +262,23 @@ test('computes the agreement of each configuration', () => {
     with_skill: { total: 2, agreed: 2, rate: 1 },
     without_skill: { total: 2, agreed: 1, rate: 0.5 },
   });
+});
+
+test('computes the agreement of the LLM grader alone, without the scripted verdicts', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS'),
+    humanVerdict('06-commit-created', 'A new commit exists.', 'PASS'),
+  ];
+  const judge = [
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('Comments are in French.', false),
+    // Decided by a script: the LLM grader did not judge it.
+    { ...judgeVerdict('A new commit exists.', true), decidedByScript: true },
+  ];
+
+  const result = compareVerdicts(human, judge);
+
+  assert.equal(result.rate, 0.67);
+  assert.deepEqual(result.llmOnly, { total: 2, agreed: 1, rate: 0.5 });
 });

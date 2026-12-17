@@ -172,14 +172,19 @@ function indexJudgeVerdicts(judge) {
  * Compares the human calibration verdicts with the LLM grader verdicts.
  * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
  * @param {Array<{ caseName: string, config: string, run: number, text: string,
- *   passed: boolean, evidence: string }>} judge Expectations of grading.json, with their run.
+ *   passed: boolean, evidence: string, decidedByScript: boolean }>} judge Expectations of
+ *   grading.json, with their run and whether a script decided them (script-grading.json).
  * @returns {{ total: number, agreed: number, rate: number,
  *   byConfig: Record<string, { total: number, agreed: number, rate: number }>,
+ *   llmOnly: { total: number, agreed: number, rate: number },
  *   disagreements: Array<object> }} disagreements follow the order of the grid.
  */
 export function compareVerdicts(human, judge) {
   const judgeByKey = indexJudgeVerdicts(judge);
   const disagreements = [];
+  // Verdicts graded by the LLM grader, not by a script.
+  let llmTotal = 0;
+  let llmDisagreed = 0;
 
   for (const humanVerdict of human) {
     const judgeVerdict = judgeByKey.get(joinKey(humanVerdict));
@@ -190,8 +195,15 @@ export function compareVerdicts(human, judge) {
           `grading.json has no assertion with the text "${humanVerdict.text}".`,
       );
     }
+    const gradedByLlm = !judgeVerdict.decidedByScript;
+    if (gradedByLlm) {
+      llmTotal += 1;
+    }
     if ((humanVerdict.verdict === 'PASS') === judgeVerdict.passed) {
       continue;
+    }
+    if (gradedByLlm) {
+      llmDisagreed += 1;
     }
 
     const { caseName, config, run, turn, id, text } = humanVerdict;
@@ -219,6 +231,7 @@ export function compareVerdicts(human, judge) {
   return {
     ...agreement(human.length, human.length - disagreements.length),
     byConfig,
+    llmOnly: agreement(llmTotal, llmTotal - llmDisagreed),
     disagreements,
   };
 }
