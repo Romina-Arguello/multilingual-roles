@@ -149,7 +149,14 @@ export function compareVerdicts(human, judge) {
 
   for (const humanVerdict of human) {
     const judgeVerdict = judgeByKey.get(joinKey(humanVerdict));
-    if ((humanVerdict.verdict === 'PASS') === judgeVerdict?.passed) {
+    // Never guess: a missing verdict would count as a false disagreement.
+    if (judgeVerdict === undefined) {
+      throw new Error(
+        `No judge verdict for ${describe(humanVerdict)}: ` +
+          `grading.json has no assertion with the text "${humanVerdict.text}".`,
+      );
+    }
+    if ((humanVerdict.verdict === 'PASS') === judgeVerdict.passed) {
       continue;
     }
 
@@ -162,7 +169,7 @@ export function compareVerdicts(human, judge) {
       id,
       text,
       human: { verdict: humanVerdict.verdict, evidence: humanVerdict.evidence },
-      judge: { verdict: toVerdict(judgeVerdict?.passed), evidence: judgeVerdict?.evidence },
+      judge: { verdict: toVerdict(judgeVerdict.passed), evidence: judgeVerdict.evidence },
     });
   }
 

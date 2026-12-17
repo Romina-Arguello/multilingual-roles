@@ -206,3 +206,21 @@ test('lists each disagreement with both verdicts and both evidences', () => {
     },
   ]);
 });
+
+test('rejects a human verdict that the judge did not grade', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS'),
+  ];
+  // The judge text differs by one word: the join must not guess.
+  const judge = [
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('All comments are in French.', true),
+  ];
+
+  assert.throws(() => compareVerdicts(human, judge), {
+    message:
+      'No judge verdict for s04-demo-case / with_skill / run-1 / turn 1 / 03-comments-in-french: ' +
+      'grading.json has no assertion with the text "Comments are in French.".',
+  });
+});
