@@ -123,7 +123,7 @@ test('rejects an assertion without a verdict line', () => {
 });
 
 // One human verdict, in the shape returned by parseCalibration.
-function humanVerdict(id, text, verdict) {
+function humanVerdict(id, text, verdict, evidence = 'human evidence') {
   return {
     caseName: 's04-demo-case',
     config: 'with_skill',
@@ -132,19 +132,19 @@ function humanVerdict(id, text, verdict) {
     id,
     text,
     verdict,
-    evidence: 'human evidence',
+    evidence,
   };
 }
 
 // One judge verdict: an expectation of grading.json, with the run it belongs to.
-function judgeVerdict(text, passed) {
+function judgeVerdict(text, passed, evidence = 'judge evidence') {
   return {
     caseName: 's04-demo-case',
     config: 'with_skill',
     run: 1,
     text,
     passed,
-    evidence: 'judge evidence',
+    evidence,
   };
 }
 
@@ -166,4 +166,43 @@ test('counts the verdicts on which the human and the judge agree', () => {
   assert.equal(result.total, 3);
   assert.equal(result.agreed, 2);
   assert.equal(result.rate, 0.67);
+});
+
+test('lists each disagreement with both verdicts and both evidences', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('02-identifiers-in-french', 'Identifiers are in French.', 'FAIL', 'uses isValid'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS', '// Vérifie'),
+  ];
+  const judge = [
+    judgeVerdict('Comments are in French.', false, 'no comment found'),
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('Identifiers are in French.', true, 'estValide'),
+  ];
+
+  const { disagreements } = compareVerdicts(human, judge);
+
+  // In the order of the grid, in both directions (human PASS / judge FAIL and the reverse).
+  assert.deepEqual(disagreements, [
+    {
+      caseName: 's04-demo-case',
+      config: 'with_skill',
+      run: 1,
+      turn: 1,
+      id: '02-identifiers-in-french',
+      text: 'Identifiers are in French.',
+      human: { verdict: 'FAIL', evidence: 'uses isValid' },
+      judge: { verdict: 'PASS', evidence: 'estValide' },
+    },
+    {
+      caseName: 's04-demo-case',
+      config: 'with_skill',
+      run: 1,
+      turn: 1,
+      id: '03-comments-in-french',
+      text: 'Comments are in French.',
+      human: { verdict: 'PASS', evidence: '// Vérifie' },
+      judge: { verdict: 'FAIL', evidence: 'no comment found' },
+    },
+  ]);
 });

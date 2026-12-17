@@ -126,23 +126,51 @@ function joinKey({ caseName, config, run, text }) {
 }
 
 /**
+ * Converts a boolean verdict of grading.json to the scale of the calibration grid.
+ * @param {boolean} passed
+ * @returns {'PASS' | 'FAIL'}
+ */
+function toVerdict(passed) {
+  return passed ? 'PASS' : 'FAIL';
+}
+
+/**
  * Compares the human calibration verdicts with the LLM grader verdicts.
  * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
  * @param {Array<{ caseName: string, config: string, run: number, text: string,
  *   passed: boolean, evidence: string }>} judge Expectations of grading.json, with their run.
- * @returns {{ total: number, agreed: number, rate: number }} rate is a fraction
- *   rounded to 2 decimals, like pass_rate in grading.json.
+ * @returns {{ total: number, agreed: number, rate: number, disagreements: Array<object> }}
+ *   rate is a fraction rounded to 2 decimals, like pass_rate in grading.json;
+ *   disagreements follow the order of the grid.
  */
 export function compareVerdicts(human, judge) {
   const judgeByKey = new Map(judge.map((verdict) => [joinKey(verdict), verdict]));
+  const disagreements = [];
 
-  const agreed = human.filter(
-    (verdict) => (verdict.verdict === 'PASS') === judgeByKey.get(joinKey(verdict))?.passed,
-  ).length;
+  for (const humanVerdict of human) {
+    const judgeVerdict = judgeByKey.get(joinKey(humanVerdict));
+    if ((humanVerdict.verdict === 'PASS') === judgeVerdict?.passed) {
+      continue;
+    }
 
+    const { caseName, config, run, turn, id, text } = humanVerdict;
+    disagreements.push({
+      caseName,
+      config,
+      run,
+      turn,
+      id,
+      text,
+      human: { verdict: humanVerdict.verdict, evidence: humanVerdict.evidence },
+      judge: { verdict: toVerdict(judgeVerdict?.passed), evidence: judgeVerdict?.evidence },
+    });
+  }
+
+  const agreed = human.length - disagreements.length;
   return {
     total: human.length,
     agreed,
     rate: Math.round((agreed / human.length) * 100) / 100,
+    disagreements,
   };
 }
