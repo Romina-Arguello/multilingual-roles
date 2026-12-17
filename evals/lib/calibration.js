@@ -116,6 +116,26 @@ export function parseCalibration(markdown) {
 }
 
 /**
+ * Checks that every contaminated verdict is an assertion of the calibration grid.
+ * Without this check, a typo would be reported as "agreed" in the report.
+ * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
+ * @param {Array<{ caseName: string, config: string, run: number, turn: number, id: string }>}
+ *   contaminated Human verdicts that were not given independently.
+ * @throws {Error} If a position is not in the grid.
+ */
+export function checkContaminated(human, contaminated) {
+  const gridPositions = new Set(human.map(describe));
+  for (const position of contaminated) {
+    if (!gridPositions.has(describe(position))) {
+      throw new Error(
+        `Unknown contaminated verdict ${describe(position)}: ` +
+          'the calibration grid has no assertion at this position.',
+      );
+    }
+  }
+}
+
+/**
  * Turns the grading files of one run into judge verdicts for compareVerdicts.
  * @param {{ caseName: string, config: string, run: number,
  *   grading: { expectations: Array<{ text: string, passed: boolean, evidence: string }> },

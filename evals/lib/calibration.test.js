@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  checkContaminated,
   compareVerdicts,
   judgeVerdictsOfRun,
   parseCalibration,
@@ -543,4 +544,21 @@ test('turns the grading files of one run into judge verdicts', () => {
       decidedByScript: true,
     },
   ]);
+});
+
+test('rejects a contaminated verdict that is not in the calibration grid', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('02-identifiers-in-french', 'Identifiers are in French.', 'FAIL'),
+  ];
+  const position = (id) => ({ caseName: 's04-demo-case', config: 'with_skill', run: 1, turn: 1, id });
+
+  // A known position is accepted.
+  checkContaminated(human, [position('02-identifiers-in-french')]);
+  // A typo in the id must not be reported as "agreed".
+  assert.throws(() => checkContaminated(human, [position('02-identifier-in-french')]), {
+    message:
+      'Unknown contaminated verdict s04-demo-case / with_skill / run-1 / turn 1 / ' +
+      '02-identifier-in-french: the calibration grid has no assertion at this position.',
+  });
 });
