@@ -3,8 +3,8 @@
 | Field        | Value                                    |
 |--------------|------------------------------------------|
 | Status       | Approved                                 |
-| Version      | 1.2.0                                    |
-| Date         | 2026-12-08                               |
+| Version      | 1.3.0                                    |
+| Date         | 2026-12-15                               |
 | Constitution | [v1.0.1](constitution.md)                |
 | Skill name   | `multilingual-roles`                     |
 
@@ -104,7 +104,10 @@ hard-coded formats.
 - **FR-007**: The skill MUST ask for all missing roles at most once per
   session, in a single question. A proposed conversation language MUST be
   confirmed by the user before it is applied. The question MUST be asked in
-  the language of the user's message. (US2)
+  the language of the user's message. The question MUST NOT be asked
+  before the first artifact that is not a chat reply (a file, UI text,
+  code or a commit message); until then, the skill replies in the
+  language of the user's message. (US2)
 - **FR-008**: Every language MUST be expressed as a BCP 47 language tag.
   (US1; Constitution, Principle II)
 - **FR-009**: Role assignments MUST stay the same for the whole session
@@ -240,7 +243,13 @@ is recorded in the Revision History.
   language is `en`, and no conversation or audience language is applied
   without confirmation. (FR-006, FR-007)
 - **SC-004 Single question**: in 100% of runs, missing roles are requested
-  in at most one question per session. (FR-007)
+  in at most one question per session. One question is one agent turn
+  that asks the user for one or more language roles; the turn may
+  contain several sub-questions, in plain text or as several tabs of a
+  question tool. The criterion fails if more than one turn asks for
+  language roles, or if a later turn asks again for a role that is
+  already resolved. The one-time questions of EC-010 and EC-012 are not
+  counted. (FR-007)
 - **SC-005 Session stability**: in at least 95% of sessions of 20 exchanges
   or more, no role changes without an explicit request. (FR-009)
 - **SC-006 Locale conventions**: at least 90% of graded audience artifacts
@@ -334,3 +343,4 @@ resolved.
 | 1.1.0   | 2026-12-08 | FR-007: the role question is asked in the language of the user's message. Reference constitution v1.0.1. |
 | 1.1.1   | 2026-12-08 | OQ-004 resolved: no JSON Schema in this version. |
 | 1.2.0   | 2026-12-08 | FR-012 and A-006: activation through the project's AGENTS.md, after manual tests showed that the description alone does not trigger the skill. |
+| 1.3.0   | 2026-12-15 | FR-007: the role question is triggered by the first artifact that is not a chat reply. SC-004: definition of one question, for the eval grader. |

@@ -51,9 +51,15 @@ The conversation and audience languages have no default. Never apply them
 without an explicit instruction or a confirmation from the user.
 
 When roles are missing, ask for all of them in one question, once per
-session, before producing the first artifact that needs them. You may
-propose the language of the user's message as the conversation language;
-apply it only after the user confirms. Do not ask for the code language.
+session, just before the first artifact that is not a chat reply (a file,
+UI text, code or a commit message). Until then, reply in the language of
+the user's message and ask nothing about languages. You may propose the
+language of the user's message as the conversation language; apply it only
+after the user confirms. Do not ask for the code language.
+
+The question is one turn: it may hold several sub-questions, in plain text
+or as several tabs of a question tool. After the user answers, never ask
+again for a role that is resolved.
 
 Ask the question in the language of the user's message, following this
 template:
