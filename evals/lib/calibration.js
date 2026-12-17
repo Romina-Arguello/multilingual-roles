@@ -304,6 +304,31 @@ function disagreementLines(disagreement, index, contaminatedKeys) {
 }
 
 /**
+ * Renders the list of contaminated human verdicts, with their status.
+ * @param {Array<{ caseName: string, config: string, run: number, turn: number, id: string }>}
+ *   contaminated Human verdicts that were not given independently.
+ * @param {Map<string, number>} disagreementNumbers Number of each disagreement, by location.
+ * @returns {string[]} Lines of the section, ending with a blank line; none if the list is empty.
+ */
+function contaminatedLines(contaminated, disagreementNumbers) {
+  if (contaminated.length === 0) {
+    return [];
+  }
+  return [
+    `## Contaminated human verdicts (${contaminated.length})`,
+    '',
+    'The human did not grade these assertions independently: read their agreement with caution.',
+    '',
+    ...contaminated.map((position) => {
+      const location = describe(position);
+      const number = disagreementNumbers.get(location);
+      return `- ${location}: ${number === undefined ? 'agreed' : `disagreement ${number}`}`;
+    }),
+    '',
+  ];
+}
+
+/**
  * Renders the result of compareVerdicts as a Markdown report.
  * @param {ReturnType<typeof compareVerdicts>} comparison
  * @param {{ contaminated?: Array<{ caseName: string, config: string, run: number,
@@ -314,6 +339,9 @@ function disagreementLines(disagreement, index, contaminatedKeys) {
 export function renderCalibrationReport(comparison, { contaminated = [] } = {}) {
   const { byConfig, llmOnly, confusion, disagreements } = comparison;
   const contaminatedKeys = new Set(contaminated.map(describe));
+  const disagreementNumbers = new Map(
+    disagreements.map((disagreement, index) => [describe(disagreement), index + 1]),
+  );
   const disagreementSection =
     disagreements.length === 0
       ? ['None.', '']
@@ -343,6 +371,7 @@ export function renderCalibrationReport(comparison, { contaminated = [] } = {}) 
     `Judge too lenient (human FAIL, judge PASS): ${confusion.judgeTooLenient}. ` +
       `Judge too strict (human PASS, judge FAIL): ${confusion.judgeTooStrict}.`,
     '',
+    ...contaminatedLines(contaminated, disagreementNumbers),
     `## Disagreements (${disagreements.length})`,
     '',
     ...disagreementSection,
