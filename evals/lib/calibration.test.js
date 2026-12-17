@@ -1,7 +1,12 @@
 // Tests for the comparison between the human calibration grid and the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVerdicts, parseCalibration, renderCalibrationReport } from './calibration.js';
+import {
+  compareVerdicts,
+  judgeVerdictsOfRun,
+  parseCalibration,
+  renderCalibrationReport,
+} from './calibration.js';
 
 // A small grid with the same shape as results/<launch>/calibration.md.
 const GRID = [
@@ -478,4 +483,64 @@ test('lists every contaminated human verdict, agreed or not, before the disagree
     '## Disagreements (2)',
   ].join('\n');
   assert.ok(report.includes(expectedSection), `Unexpected report:\n${report}`);
+});
+
+test('turns the grading files of one run into judge verdicts', () => {
+  // Same shapes as grading.json and script-grading.json of a real run.
+  const grading = {
+    expectations: [
+      { text: 'Every message is in Spanish.', passed: true, evidence: 'All replies in Spanish.' },
+      { text: 'A new commit exists.', passed: false, evidence: 'No new commit.' },
+    ],
+    summary: { passed: 1, failed: 1, total: 2, pass_rate: 0.5 },
+  };
+  const scriptGrading = {
+    expectations: [
+      {
+        id: '01-replies-in-spanish',
+        turn: 1,
+        text: 'Every message is in Spanish.',
+        passed: null,
+        evidence: 'No script: left to the LLM grader.',
+        source: 'llm',
+      },
+      {
+        id: '06-commit-created',
+        turn: 1,
+        text: 'A new commit exists.',
+        passed: false,
+        evidence: 'No new commit.',
+        source: 'script',
+      },
+    ],
+  };
+
+  const verdicts = judgeVerdictsOfRun({
+    caseName: 's04-demo-case',
+    config: 'with_skill',
+    run: 1,
+    grading,
+    scriptGrading,
+  });
+
+  assert.deepEqual(verdicts, [
+    {
+      caseName: 's04-demo-case',
+      config: 'with_skill',
+      run: 1,
+      text: 'Every message is in Spanish.',
+      passed: true,
+      evidence: 'All replies in Spanish.',
+      decidedByScript: false,
+    },
+    {
+      caseName: 's04-demo-case',
+      config: 'with_skill',
+      run: 1,
+      text: 'A new commit exists.',
+      passed: false,
+      evidence: 'No new commit.',
+      decidedByScript: true,
+    },
+  ]);
 });

@@ -116,6 +116,30 @@ export function parseCalibration(markdown) {
 }
 
 /**
+ * Turns the grading files of one run into judge verdicts for compareVerdicts.
+ * @param {{ caseName: string, config: string, run: number,
+ *   grading: { expectations: Array<{ text: string, passed: boolean, evidence: string }> },
+ *   scriptGrading: { expectations: Array<{ text: string, passed: boolean | null }> } }} files
+ *   Content of grading.json and script-grading.json, already parsed.
+ * @returns {Parameters<typeof compareVerdicts>[1]} One verdict per expectation of grading.json.
+ */
+export function judgeVerdictsOfRun({ caseName, config, run, grading, scriptGrading }) {
+  // A script decided an assertion when it gave true or false (null = left to the LLM grader).
+  const scriptPassed = new Map(
+    scriptGrading.expectations.map(({ text, passed }) => [text, passed]),
+  );
+  return grading.expectations.map(({ text, passed, evidence }) => ({
+    caseName,
+    config,
+    run,
+    text,
+    passed,
+    evidence,
+    decidedByScript: typeof scriptPassed.get(text) === 'boolean',
+  }));
+}
+
+/**
  * Builds the key that joins a human verdict and a judge verdict.
  * grading.json has no assertion id, so the join uses the assertion text.
  * @param {{ caseName: string, config: string, run: number, text: string }} verdict
