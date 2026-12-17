@@ -280,12 +280,15 @@ function evidenceBlock(evidence) {
  * Renders one disagreement of the report.
  * @param {ReturnType<typeof compareVerdicts>['disagreements'][number]} disagreement
  * @param {number} index Position in the list, from 0.
+ * @param {Set<string>} contaminatedKeys Locations (see describe) of contaminated human verdicts.
  * @returns {string[]} Lines of the section, ending with a blank line.
  */
-function disagreementLines(disagreement, index) {
+function disagreementLines(disagreement, index, contaminatedKeys) {
   const { text, human, judge } = disagreement;
+  const location = describe(disagreement);
+  const mark = contaminatedKeys.has(location) ? ' ⚠️ contaminated' : '';
   return [
-    `### ${index + 1}. ${describe(disagreement)}`,
+    `### ${index + 1}. ${location}${mark}`,
     '',
     text,
     '',
@@ -303,10 +306,20 @@ function disagreementLines(disagreement, index) {
 /**
  * Renders the result of compareVerdicts as a Markdown report.
  * @param {ReturnType<typeof compareVerdicts>} comparison
+ * @param {{ contaminated?: Array<{ caseName: string, config: string, run: number,
+ *   turn: number, id: string }> }} [options] contaminated lists the human verdicts that
+ *   were not given independently (the human saw help or a verdict before grading).
  * @returns {string} Markdown text, LF line endings, with a final newline.
  */
-export function renderCalibrationReport(comparison) {
+export function renderCalibrationReport(comparison, { contaminated = [] } = {}) {
   const { byConfig, llmOnly, confusion, disagreements } = comparison;
+  const contaminatedKeys = new Set(contaminated.map(describe));
+  const disagreementSection =
+    disagreements.length === 0
+      ? ['None.', '']
+      : disagreements.flatMap((disagreement, index) =>
+          disagreementLines(disagreement, index, contaminatedKeys),
+        );
   return [
     '# Calibration report',
     '',
@@ -332,6 +345,6 @@ export function renderCalibrationReport(comparison) {
     '',
     `## Disagreements (${disagreements.length})`,
     '',
-    ...(disagreements.length === 0 ? ['None.', ''] : disagreements.flatMap(disagreementLines)),
+    ...disagreementSection,
   ].join('\n');
 }

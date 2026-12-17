@@ -406,3 +406,38 @@ test('renders each disagreement with both verdicts and both evidences', () => {
   ].join('\n');
   assert.ok(report.endsWith(expectedSection), `Unexpected report end:\n${report}`);
 });
+
+test('marks the disagreements on a contaminated human verdict', () => {
+  const disagreement = (id) => ({
+    caseName: 's04-demo-case',
+    config: 'without_skill',
+    run: 1,
+    turn: 1,
+    id,
+    text: `Text of ${id}.`,
+    human: { verdict: 'PASS', evidence: 'human evidence' },
+    judge: { verdict: 'FAIL', evidence: 'judge evidence' },
+  });
+  const comparison = {
+    total: 2,
+    agreed: 0,
+    rate: 0,
+    byConfig: { without_skill: { total: 2, agreed: 0, rate: 0 } },
+    llmOnly: { total: 2, agreed: 0, rate: 0 },
+    confusion: { bothPass: 0, bothFail: 0, judgeTooLenient: 0, judgeTooStrict: 2 },
+    disagreements: [disagreement('01-replies-in-spanish'), disagreement('02-identifiers-in-french')],
+  };
+  // The human saw help or a verdict before grading this assertion.
+  const contaminated = [
+    { caseName: 's04-demo-case', config: 'without_skill', run: 1, turn: 1, id: '02-identifiers-in-french' },
+  ];
+
+  const lines = renderCalibrationReport(comparison, { contaminated }).split('\n');
+
+  assert.ok(lines.includes('### 1. s04-demo-case / without_skill / run-1 / turn 1 / 01-replies-in-spanish'));
+  assert.ok(
+    lines.includes(
+      '### 2. s04-demo-case / without_skill / run-1 / turn 1 / 02-identifiers-in-french ⚠️ contaminated',
+    ),
+  );
+});
