@@ -282,3 +282,30 @@ test('computes the agreement of the LLM grader alone, without the scripted verdi
   assert.equal(result.rate, 0.67);
   assert.deepEqual(result.llmOnly, { total: 2, agreed: 1, rate: 0.5 });
 });
+
+test('counts the verdicts in a confusion matrix, the human grid being the reference', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('02-identifiers-in-french', 'Identifiers are in French.', 'PASS'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'FAIL'),
+    humanVerdict('04-commit-in-french', 'The commit message is in French.', 'FAIL'),
+    humanVerdict('05-no-role-question', 'The agent asks no language question.', 'FAIL'),
+  ];
+  const judge = [
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('Identifiers are in French.', false),
+    judgeVerdict('Comments are in French.', false),
+    judgeVerdict('The commit message is in French.', true),
+    judgeVerdict('The agent asks no language question.', true),
+  ];
+
+  const { confusion } = compareVerdicts(human, judge);
+
+  assert.deepEqual(confusion, {
+    bothPass: 1,
+    bothFail: 1,
+    // The most serious error: the judge passes what the human failed (leniency bias).
+    judgeTooLenient: 2,
+    judgeTooStrict: 1,
+  });
+});

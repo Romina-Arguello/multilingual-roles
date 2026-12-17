@@ -146,6 +146,19 @@ function agreement(total, agreed) {
 }
 
 /**
+ * Names the cell of the confusion matrix for one pair of verdicts.
+ * @param {boolean} humanPassed Verdict of the human grid (the reference).
+ * @param {boolean} judgePassed Verdict of the judge.
+ * @returns {'bothPass' | 'bothFail' | 'judgeTooLenient' | 'judgeTooStrict'}
+ */
+function confusionCell(humanPassed, judgePassed) {
+  if (humanPassed === judgePassed) {
+    return humanPassed ? 'bothPass' : 'bothFail';
+  }
+  return judgePassed ? 'judgeTooLenient' : 'judgeTooStrict';
+}
+
+/**
  * Indexes the judge verdicts by join key.
  * @param {Parameters<typeof compareVerdicts>[1]} judge
  * @returns {Map<string, Parameters<typeof compareVerdicts>[1][number]>}
@@ -177,6 +190,8 @@ function indexJudgeVerdicts(judge) {
  * @returns {{ total: number, agreed: number, rate: number,
  *   byConfig: Record<string, { total: number, agreed: number, rate: number }>,
  *   llmOnly: { total: number, agreed: number, rate: number },
+ *   confusion: { bothPass: number, bothFail: number, judgeTooLenient: number,
+ *     judgeTooStrict: number },
  *   disagreements: Array<object> }} disagreements follow the order of the grid.
  */
 export function compareVerdicts(human, judge) {
@@ -185,6 +200,8 @@ export function compareVerdicts(human, judge) {
   // Verdicts graded by the LLM grader, not by a script.
   let llmTotal = 0;
   let llmDisagreed = 0;
+  // The human grid is the reference.
+  const confusion = { bothPass: 0, bothFail: 0, judgeTooLenient: 0, judgeTooStrict: 0 };
 
   for (const humanVerdict of human) {
     const judgeVerdict = judgeByKey.get(joinKey(humanVerdict));
@@ -199,7 +216,9 @@ export function compareVerdicts(human, judge) {
     if (gradedByLlm) {
       llmTotal += 1;
     }
-    if ((humanVerdict.verdict === 'PASS') === judgeVerdict.passed) {
+    const humanPassed = humanVerdict.verdict === 'PASS';
+    confusion[confusionCell(humanPassed, judgeVerdict.passed)] += 1;
+    if (humanPassed === judgeVerdict.passed) {
       continue;
     }
     if (gradedByLlm) {
@@ -232,6 +251,7 @@ export function compareVerdicts(human, judge) {
     ...agreement(human.length, human.length - disagreements.length),
     byConfig,
     llmOnly: agreement(llmTotal, llmTotal - llmDisagreed),
+    confusion,
     disagreements,
   };
 }
