@@ -9,9 +9,9 @@ import { mergeGrading } from './grading.js';
 const GRADER_MODEL = 'claude-opus-5-5';
 // Least privilege: the grader reads its folder; it cannot write files or run commands.
 const GRADER_TOOLS = ['Read', 'Glob', 'Grep'];
-// A stuck grader must not block the grading of the other runs. Starting value,
-// to adjust with the durations measured in the pilot.
-const GRADER_TIMEOUT_SECONDS = 300;
+// A stuck grader must not block the grading of the other runs. The pilot
+// measured at most 15.7 s per grading (8 runs): 90 s leaves about 6x headroom.
+const GRADER_TIMEOUT_SECONDS = 90;
 
 /**
  * Runs the grader in a folder prepared by prepareGraderFolder.
