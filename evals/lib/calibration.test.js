@@ -224,3 +224,18 @@ test('rejects a human verdict that the judge did not grade', () => {
       'grading.json has no assertion with the text "Comments are in French.".',
   });
 });
+
+test('rejects two judge verdicts with the same text in one run', () => {
+  const human = [humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS')];
+  // Without this check, the Map would silently keep the last one.
+  const judge = [
+    judgeVerdict('Comments are in French.', true),
+    judgeVerdict('Comments are in French.', false),
+  ];
+
+  assert.throws(() => compareVerdicts(human, judge), {
+    message:
+      'Two judge verdicts for s04-demo-case / with_skill / run-1 with the text ' +
+      '"Comments are in French.": each assertion text must appear once in a run.',
+  });
+});

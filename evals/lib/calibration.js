@@ -135,6 +135,29 @@ function toVerdict(passed) {
 }
 
 /**
+ * Indexes the judge verdicts by join key.
+ * @param {Parameters<typeof compareVerdicts>[1]} judge
+ * @returns {Map<string, Parameters<typeof compareVerdicts>[1][number]>}
+ * @throws {Error} If two verdicts of one run have the same text.
+ */
+function indexJudgeVerdicts(judge) {
+  const judgeByKey = new Map();
+  for (const verdict of judge) {
+    const key = joinKey(verdict);
+    // new Map(pairs) would silently keep the last one.
+    if (judgeByKey.has(key)) {
+      const { caseName, config, run, text } = verdict;
+      throw new Error(
+        `Two judge verdicts for ${caseName} / ${config} / run-${run} with the text ` +
+          `"${text}": each assertion text must appear once in a run.`,
+      );
+    }
+    judgeByKey.set(key, verdict);
+  }
+  return judgeByKey;
+}
+
+/**
  * Compares the human calibration verdicts with the LLM grader verdicts.
  * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
  * @param {Array<{ caseName: string, config: string, run: number, text: string,
@@ -144,7 +167,7 @@ function toVerdict(passed) {
  *   disagreements follow the order of the grid.
  */
 export function compareVerdicts(human, judge) {
-  const judgeByKey = new Map(judge.map((verdict) => [joinKey(verdict), verdict]));
+  const judgeByKey = indexJudgeVerdicts(judge);
   const disagreements = [];
 
   for (const humanVerdict of human) {
