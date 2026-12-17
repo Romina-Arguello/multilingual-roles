@@ -350,6 +350,59 @@ test('renders the agreement rates and the confusion matrix as Markdown', () => {
       '',
       'Judge too lenient (human FAIL, judge PASS): 3. Judge too strict (human PASS, judge FAIL): 2.',
       '',
+      '## Disagreements (0)',
+      '',
+      'None.',
+      '',
     ].join('\n'),
   );
+});
+
+test('renders each disagreement with both verdicts and both evidences', () => {
+  const comparison = {
+    total: 2,
+    agreed: 1,
+    rate: 0.5,
+    byConfig: { with_skill: { total: 2, agreed: 1, rate: 0.5 } },
+    llmOnly: { total: 2, agreed: 1, rate: 0.5 },
+    confusion: { bothPass: 1, bothFail: 0, judgeTooLenient: 1, judgeTooStrict: 0 },
+    disagreements: [
+      {
+        caseName: 's01-demo-case',
+        config: 'with_skill',
+        run: 1,
+        turn: 1,
+        id: '05-commit-in-english',
+        text: 'The commit message is in English.',
+        human: { verdict: 'FAIL', evidence: 'commit abc1234\n\n    feat: ajoute le formulaire' },
+        judge: { verdict: 'PASS', evidence: 'The commit message is "feat: add form".' },
+      },
+    ],
+  };
+
+  const report = renderCalibrationReport(comparison);
+
+  const expectedSection = [
+    '## Disagreements (1)',
+    '',
+    '### 1. s01-demo-case / with_skill / run-1 / turn 1 / 05-commit-in-english',
+    '',
+    'The commit message is in English.',
+    '',
+    'Human: FAIL',
+    '',
+    '~~~text',
+    'commit abc1234',
+    '',
+    '    feat: ajoute le formulaire',
+    '~~~',
+    '',
+    'Judge: PASS',
+    '',
+    '~~~text',
+    'The commit message is "feat: add form".',
+    '~~~',
+    '',
+  ].join('\n');
+  assert.ok(report.endsWith(expectedSection), `Unexpected report end:\n${report}`);
 });

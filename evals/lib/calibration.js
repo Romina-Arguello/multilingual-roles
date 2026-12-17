@@ -267,12 +267,46 @@ function agreementRow(scope, { total, agreed, rate }) {
 }
 
 /**
+ * Renders an evidence as a fenced block, so that Markdown keeps it as it is.
+ * Evidences may contain backticks, never tildes.
+ * @param {string} evidence
+ * @returns {string[]} Lines of the block.
+ */
+function evidenceBlock(evidence) {
+  return ['~~~text', evidence, '~~~'];
+}
+
+/**
+ * Renders one disagreement of the report.
+ * @param {ReturnType<typeof compareVerdicts>['disagreements'][number]} disagreement
+ * @param {number} index Position in the list, from 0.
+ * @returns {string[]} Lines of the section, ending with a blank line.
+ */
+function disagreementLines(disagreement, index) {
+  const { text, human, judge } = disagreement;
+  return [
+    `### ${index + 1}. ${describe(disagreement)}`,
+    '',
+    text,
+    '',
+    `Human: ${human.verdict}`,
+    '',
+    ...evidenceBlock(human.evidence),
+    '',
+    `Judge: ${judge.verdict}`,
+    '',
+    ...evidenceBlock(judge.evidence),
+    '',
+  ];
+}
+
+/**
  * Renders the result of compareVerdicts as a Markdown report.
  * @param {ReturnType<typeof compareVerdicts>} comparison
  * @returns {string} Markdown text, LF line endings, with a final newline.
  */
 export function renderCalibrationReport(comparison) {
-  const { byConfig, llmOnly, confusion } = comparison;
+  const { byConfig, llmOnly, confusion, disagreements } = comparison;
   return [
     '# Calibration report',
     '',
@@ -296,5 +330,8 @@ export function renderCalibrationReport(comparison) {
     `Judge too lenient (human FAIL, judge PASS): ${confusion.judgeTooLenient}. ` +
       `Judge too strict (human PASS, judge FAIL): ${confusion.judgeTooStrict}.`,
     '',
+    `## Disagreements (${disagreements.length})`,
+    '',
+    ...(disagreements.length === 0 ? ['None.', ''] : disagreements.flatMap(disagreementLines)),
   ].join('\n');
 }
