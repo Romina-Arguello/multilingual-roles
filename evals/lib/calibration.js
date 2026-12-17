@@ -135,6 +135,17 @@ function toVerdict(passed) {
 }
 
 /**
+ * Builds an agreement summary.
+ * @param {number} total Number of compared verdicts.
+ * @param {number} agreed Number of verdicts on which the human and the judge agree.
+ * @returns {{ total: number, agreed: number, rate: number }} rate is a fraction
+ *   rounded to 2 decimals, like pass_rate in grading.json.
+ */
+function agreement(total, agreed) {
+  return { total, agreed, rate: Math.round((agreed / total) * 100) / 100 };
+}
+
+/**
  * Indexes the judge verdicts by join key.
  * @param {Parameters<typeof compareVerdicts>[1]} judge
  * @returns {Map<string, Parameters<typeof compareVerdicts>[1][number]>}
@@ -162,9 +173,9 @@ function indexJudgeVerdicts(judge) {
  * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
  * @param {Array<{ caseName: string, config: string, run: number, text: string,
  *   passed: boolean, evidence: string }>} judge Expectations of grading.json, with their run.
- * @returns {{ total: number, agreed: number, rate: number, disagreements: Array<object> }}
- *   rate is a fraction rounded to 2 decimals, like pass_rate in grading.json;
- *   disagreements follow the order of the grid.
+ * @returns {{ total: number, agreed: number, rate: number,
+ *   byConfig: Record<string, { total: number, agreed: number, rate: number }>,
+ *   disagreements: Array<object> }} disagreements follow the order of the grid.
  */
 export function compareVerdicts(human, judge) {
   const judgeByKey = indexJudgeVerdicts(judge);
@@ -196,11 +207,18 @@ export function compareVerdicts(human, judge) {
     });
   }
 
-  const agreed = human.length - disagreements.length;
+  const configs = [...new Set(human.map((verdict) => verdict.config))];
+  const byConfig = Object.fromEntries(
+    configs.map((config) => {
+      const total = human.filter((verdict) => verdict.config === config).length;
+      const disagreed = disagreements.filter((verdict) => verdict.config === config).length;
+      return [config, agreement(total, total - disagreed)];
+    }),
+  );
+
   return {
-    total: human.length,
-    agreed,
-    rate: Math.round((agreed / human.length) * 100) / 100,
+    ...agreement(human.length, human.length - disagreements.length),
+    byConfig,
     disagreements,
   };
 }

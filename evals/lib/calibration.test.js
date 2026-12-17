@@ -239,3 +239,25 @@ test('rejects two judge verdicts with the same text in one run', () => {
       '"Comments are in French.": each assertion text must appear once in a run.',
   });
 });
+
+test('computes the agreement of each configuration', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS'),
+    { ...humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'), config: 'without_skill' },
+    { ...humanVerdict('03-comments-in-french', 'Comments are in French.', 'FAIL'), config: 'without_skill' },
+  ];
+  const judge = [
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('Comments are in French.', true),
+    { ...judgeVerdict('Every message is in Spanish.', true), config: 'without_skill' },
+    { ...judgeVerdict('Comments are in French.', true), config: 'without_skill' },
+  ];
+
+  const { byConfig } = compareVerdicts(human, judge);
+
+  assert.deepEqual(byConfig, {
+    with_skill: { total: 2, agreed: 2, rate: 1 },
+    without_skill: { total: 2, agreed: 1, rate: 0.5 },
+  });
+});
