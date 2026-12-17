@@ -1,7 +1,7 @@
 // Tests for the comparison between the human calibration grid and the LLM grader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCalibration } from './calibration.js';
+import { compareVerdicts, parseCalibration } from './calibration.js';
 
 // A small grid with the same shape as results/<launch>/calibration.md.
 const GRID = [
@@ -120,4 +120,50 @@ test('rejects an assertion without a verdict line', () => {
       'Missing verdict for the assertion at line 5 (s04-demo-case / with_skill / run-1 / turn 1 / ' +
       '02-identifiers-in-french): add "- Verdict: PASS" or "- Verdict: FAIL".',
   });
+});
+
+// One human verdict, in the shape returned by parseCalibration.
+function humanVerdict(id, text, verdict) {
+  return {
+    caseName: 's04-demo-case',
+    config: 'with_skill',
+    run: 1,
+    turn: 1,
+    id,
+    text,
+    verdict,
+    evidence: 'human evidence',
+  };
+}
+
+// One judge verdict: an expectation of grading.json, with the run it belongs to.
+function judgeVerdict(text, passed) {
+  return {
+    caseName: 's04-demo-case',
+    config: 'with_skill',
+    run: 1,
+    text,
+    passed,
+    evidence: 'judge evidence',
+  };
+}
+
+test('counts the verdicts on which the human and the judge agree', () => {
+  const human = [
+    humanVerdict('01-replies-in-spanish', 'Every message is in Spanish.', 'PASS'),
+    humanVerdict('02-identifiers-in-french', 'Identifiers are in French.', 'FAIL'),
+    humanVerdict('03-comments-in-french', 'Comments are in French.', 'PASS'),
+  ];
+  // Not in the same order as the grid: the join must use the text, never the position.
+  const judge = [
+    judgeVerdict('Comments are in French.', false),
+    judgeVerdict('Every message is in Spanish.', true),
+    judgeVerdict('Identifiers are in French.', false),
+  ];
+
+  const result = compareVerdicts(human, judge);
+
+  assert.equal(result.total, 3);
+  assert.equal(result.agreed, 2);
+  assert.equal(result.rate, 0.67);
 });

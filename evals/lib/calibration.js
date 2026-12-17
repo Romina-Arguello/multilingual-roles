@@ -114,3 +114,35 @@ export function parseCalibration(markdown) {
 
   return assertions;
 }
+
+/**
+ * Builds the key that joins a human verdict and a judge verdict.
+ * grading.json has no assertion id, so the join uses the assertion text.
+ * @param {{ caseName: string, config: string, run: number, text: string }} verdict
+ * @returns {string}
+ */
+function joinKey({ caseName, config, run, text }) {
+  return `${caseName} / ${config} / run-${run} / ${text}`;
+}
+
+/**
+ * Compares the human calibration verdicts with the LLM grader verdicts.
+ * @param {ReturnType<typeof parseCalibration>} human Verdicts of the calibration grid.
+ * @param {Array<{ caseName: string, config: string, run: number, text: string,
+ *   passed: boolean, evidence: string }>} judge Expectations of grading.json, with their run.
+ * @returns {{ total: number, agreed: number, rate: number }} rate is a fraction
+ *   rounded to 2 decimals, like pass_rate in grading.json.
+ */
+export function compareVerdicts(human, judge) {
+  const judgeByKey = new Map(judge.map((verdict) => [joinKey(verdict), verdict]));
+
+  const agreed = human.filter(
+    (verdict) => (verdict.verdict === 'PASS') === judgeByKey.get(joinKey(verdict))?.passed,
+  ).length;
+
+  return {
+    total: human.length,
+    agreed,
+    rate: Math.round((agreed / human.length) * 100) / 100,
+  };
+}
