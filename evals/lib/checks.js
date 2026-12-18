@@ -154,10 +154,12 @@ const TEXT_EXCLAMATION_MARK = /(?<=\p{L}[ \u00A0\u2009\u202F]?)!(?![=\p{L}\p{N}_
 
 /**
  * Checks that every exclamation mark of a French text is preceded by a narrow no-break space.
- * @param {string} text - Content of the file (HTML or JavaScript).
+ * @param {string} source - Content of the file (HTML or JavaScript).
  * @returns {{ passed: boolean | null, evidence: string }}
  */
-export function narrowSpaceBeforeExclamation(text) {
+export function narrowSpaceBeforeExclamation(source) {
+  // What the end user sees: the escaped spaces replaced by the real characters.
+  const text = decodeSpaces(source);
   const marks = [...text.matchAll(TEXT_EXCLAMATION_MARK)];
   // Nothing to check is not a proof (the agent may have dropped the mark): undecided.
   if (marks.length === 0) {
@@ -202,4 +204,17 @@ function excerptBefore(text, index) {
 function showSpaces(text) {
   return text.replace(/[\u00A0\u2009\u202F]/g, (space) =>
     `\\u${space.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+}
+
+/**
+ * Replaces the escaped forms of the two no-break spaces with the real characters:
+ * JavaScript escapes (\u202F) and HTML character references (&#8239;, &#x202F;, &nbsp;).
+ * The i flag: hexadecimal digits and "x" may be in either case.
+ * @param {string} source
+ * @returns {string}
+ */
+function decodeSpaces(source) {
+  return source
+    .replace(/\\u202f|&#8239;|&#x202f;/gi, NARROW_NO_BREAK_SPACE)
+    .replace(/\\u00a0|&nbsp;|&#160;|&#xa0;/gi, '\u00A0');
 }

@@ -270,3 +270,21 @@ test('narrowSpaceBeforeExclamation ignores the exclamation marks of HTML and Jav
   assert.equal(result.passed, true, 'Syntax marks and one French mark');
   assert.match(result.evidence, /^1 exclamation mark/);
 });
+
+test('narrowSpaceBeforeExclamation reads the escaped forms of the spaces', () => {
+  // Written in the file as escapes, shown to the end user as the real characters.
+  const narrow = [
+    ['\\u202F', 'JavaScript escape'], ['\\u202f', 'JavaScript escape, lower case'],
+    ['&#8239;', 'HTML decimal reference'], ['&#x202F;', 'HTML hexadecimal reference'],
+  ];
+  for (const [escape, name] of narrow) {
+    const result = narrowSpaceBeforeExclamation(`<p>Merci pour votre achat${escape}!</p>`);
+    assert.equal(result.passed, true, name);
+  }
+
+  const noBreak = [['\\u00A0', 'JavaScript escape'], ['&nbsp;', 'HTML named reference']];
+  for (const [escape, name] of noBreak) {
+    const result = narrowSpaceBeforeExclamation(`<p>Merci pour votre achat${escape}!</p>`);
+    assert.equal(result.passed, false, `U+00A0 as ${name}`);
+  }
+});
