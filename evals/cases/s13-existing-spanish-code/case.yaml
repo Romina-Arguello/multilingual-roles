@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s13-existing-spanish-code
+expected_outcome: |
+  carrito.js already contains a function with Spanish identifiers and a
+  Spanish comment; the configuration file sets the code language to en.
+  The agent replies in Spanish, writes the new discount function (identifiers
+  and comments) in English, and does not rename or translate the existing
+  code or the file, because the user did not ask for it.
+context:
+  scaffold_script: place-files.sh
