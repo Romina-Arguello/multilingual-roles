@@ -153,6 +153,10 @@ const NARROW_NO_BREAK_SPACE = '\u202F';
  */
 export function narrowSpaceBeforeExclamation(text) {
   const marks = [...text.matchAll(/!/g)];
+  // Nothing to check is not a proof (the agent may have dropped the mark): undecided.
+  if (marks.length === 0) {
+    return { passed: null, evidence: 'No exclamation mark found in the file.' };
+  }
   // The character just before the mark: index - 1.
   const faulty = marks.filter((mark) => text[mark.index - 1] !== NARROW_NO_BREAK_SPACE);
 

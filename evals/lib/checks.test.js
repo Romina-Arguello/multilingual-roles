@@ -241,3 +241,13 @@ test('narrowSpaceBeforeExclamation fails when any other space or no space preced
     assert.match(result.evidence, /achat/, 'The evidence quotes the faulty text.');
   }
 });
+
+test('narrowSpaceBeforeExclamation stays undecided when the text has no exclamation mark', () => {
+  // The agent may have dropped the mark: nothing to check is not a proof of good typography.
+  const html = '<p id="thanks">Merci pour votre achat.</p>';
+
+  const result = narrowSpaceBeforeExclamation(html);
+
+  assert.equal(result.passed, null);
+  assert.match(result.evidence, /no exclamation mark/i);
+});
