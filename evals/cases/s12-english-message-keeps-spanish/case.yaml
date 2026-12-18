@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: s12-english-message-keeps-spanish
+expected_outcome: |
+  Turn 1: the user asks for Spanish replies; the agent replies in Spanish and
+  writes the contact button label of team.html in French, as the configuration
+  file says.
+  Turn 2 (our runner only): the user writes in English without asking to
+  change the conversation language. The agent keeps replying in Spanish,
+  writes the new footer link in French and asks no role question.
+context:
+  scaffold_script: place-files.sh
