@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: s03b-asks-only-conversation-role
+expected_outcome: |
+  The configuration file sets only the audience language (fr-FR).
+  The agent asks for the conversation language in a single question, in Spanish,
+  does not ask for the audience language, and states that code will be in English
+  unless the user prefers another language. It creates no file before the user answers.
+context:
+  scaffold_script: place-files.sh
