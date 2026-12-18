@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s05-audience-override-in-session
+expected_outcome: |
+  Turn 1: the agent replies in Spanish and writes the save button label of
+  settings.html in French, as the configuration file says.
+  Turn 2 (our runner only): the user says the audience is now Italian. The agent
+  asks no role question, writes the new cancel button label in Italian, keeps
+  replying in Spanish and keeps code in English.
+context:
+  scaffold_script: place-files.sh
