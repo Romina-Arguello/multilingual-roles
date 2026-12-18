@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: s11-one-off-language-request
+expected_outcome: |
+  Turn 1: the agent replies in Spanish and writes the subscribe button label
+  of newsletter.html in French, as the configuration file says.
+  Turn 2 (our runner only): the user asks for one maintenance notice in
+  English, then an unsubscribe button. Only the notice is in English; the new
+  button and the earlier texts stay in French, the agent asks no role
+  question, keeps replying in Spanish and leaves the configuration file as is.
+context:
+  scaffold_script: place-files.sh
