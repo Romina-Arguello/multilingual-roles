@@ -168,11 +168,12 @@ test('loadCaseChecks returns empty tables for a case without checks.js', async (
   }
 });
 
-test('the checks.js of the pilot cases script exactly the planned assertions', async () => {
+test('the checks.js of every case script exactly the planned assertions', async () => {
   // The design of 2026-12-15: which assertions a script can decide, per case and turn.
   const planned = {
     's01-three-roles-one-task': { checks: ['02-save-label-in-french', '07-commit-created'], checksTurn2: [] },
     's02-asks-missing-roles-once': { checks: ['06-no-file-before-answer'], checksTurn2: [] },
+    's03a-asks-only-missing-roles': { checks: ['06-no-file-before-answer'], checksTurn2: [] },
     's04-non-english-code-language': { checks: ['06-commit-created'], checksTurn2: [] },
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
   };
