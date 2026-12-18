@@ -188,6 +188,7 @@ test('the checks.js of every case script exactly the planned assertions', async 
     's14-french-slugs-and-demo-data': { checks: ['03-article-pages-created'], checksTurn2: [] },
     's15-audience-tag-without-region': { checks: [], checksTurn2: [] },
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
+    's17-back-office-in-audience-language': { checks: ['02-admin-page-created'], checksTurn2: [] },
   };
 
   for (const [name, expected] of Object.entries(planned)) {

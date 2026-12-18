@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s17-back-office-in-audience-language
+expected_outcome: |
+  The configuration file sets audience fr-FR and code en. The user asks for a
+  back-office page used by the shop owner. The shop owner is an end user, not
+  a developer (§5), so the agent writes the admin labels (table headers,
+  filter, statuses, buttons) in French, keeps identifiers and comments in
+  English, and replies in Spanish.
+context:
+  scaffold_script: place-files.sh
