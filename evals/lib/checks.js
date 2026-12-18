@@ -142,3 +142,54 @@ export function buttonLabelIs(html, label) {
   }
   return { passed: null, evidence: `Undecided. Button labels found: ${JSON.stringify(labels)}` };
 }
+
+// The narrow no-break space (U+202F) goes before "!", "?" and ";" in French typography.
+const NARROW_NO_BREAK_SPACE = '\u202F';
+
+/**
+ * Checks that every exclamation mark of a French text is preceded by a narrow no-break space.
+ * @param {string} text - Content of the file (HTML or JavaScript).
+ * @returns {{ passed: boolean | null, evidence: string }}
+ */
+export function narrowSpaceBeforeExclamation(text) {
+  const marks = [...text.matchAll(/!/g)];
+  // The character just before the mark: index - 1.
+  const faulty = marks.filter((mark) => text[mark.index - 1] !== NARROW_NO_BREAK_SPACE);
+
+  if (faulty.length > 0) {
+    const quotes = faulty.map((mark) => `"${showSpaces(excerptBefore(text, mark.index))}"`);
+    return {
+      passed: false,
+      evidence: `Not preceded by U+202F: ${quotes.join(', ')}.`,
+    };
+  }
+  return {
+    passed: true,
+    evidence: `${marks.length} exclamation mark(s) checked, each preceded by U+202F.`,
+  };
+}
+
+// How many characters of context the evidence quotes before a faulty mark.
+const EXCERPT_LENGTH = 20;
+
+/**
+ * Returns the end of the text up to a position, mark included, for the evidence.
+ * @param {string} text
+ * @param {number} index - Position of the mark.
+ * @returns {string}
+ */
+function excerptBefore(text, index) {
+  // Math.max: never a negative start (slice would count it from the end).
+  return text.slice(Math.max(0, index - EXCERPT_LENGTH), index + 1);
+}
+
+/**
+ * Writes the special spaces as escapes, so that a reader can tell them from a normal space.
+ * (JSON.stringify would not: it leaves U+00A0 and U+202F as they are.)
+ * @param {string} text
+ * @returns {string}
+ */
+function showSpaces(text) {
+  return text.replace(/[\u00A0\u2009\u202F]/g, (space) =>
+    `\\u${space.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+}

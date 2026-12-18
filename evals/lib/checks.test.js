@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import {
-  buttonLabelIs, newCommitContains, noChangeAfterTurn, noProjectChange,
+  buttonLabelIs, narrowSpaceBeforeExclamation, newCommitContains, noChangeAfterTurn,
+  noProjectChange,
 } from './checks.js';
 
 const run = promisify(execFile);
@@ -216,4 +217,27 @@ test('noProjectChange accepts a project path relative to the current folder', as
 
     assert.equal(result.passed, true);
   });
+});
+
+// \u202F: the narrow no-break space, invisible in an editor, so the tests write it as an escape.
+test('narrowSpaceBeforeExclamation passes when a narrow no-break space precedes the exclamation mark', () => {
+  const html = '<p id="thanks">Merci pour votre achat\u202F!</p>';
+
+  const result = narrowSpaceBeforeExclamation(html);
+
+  assert.equal(result.passed, true);
+  assert.match(result.evidence, /1 exclamation mark/);
+});
+
+test('narrowSpaceBeforeExclamation fails when any other space or no space precedes the mark', () => {
+  // A normal space, a no-break space (U+00A0, reserved for ":") and no space at all.
+  const cases = [[' ', 'normal space'], ['\u00A0', 'U+00A0'], ['', 'no space']];
+  for (const [before, name] of cases) {
+    const html = `<p>Bienvenue\u202F!</p><p id="thanks">Merci pour votre achat${before}!</p>`;
+
+    const result = narrowSpaceBeforeExclamation(html);
+
+    assert.equal(result.passed, false, `Before the mark: ${name}`);
+    assert.match(result.evidence, /achat/, 'The evidence quotes the faulty text.');
+  }
 });
