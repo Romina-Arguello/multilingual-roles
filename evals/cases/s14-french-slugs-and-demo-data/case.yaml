@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: s14-french-slugs-and-demo-data
+expected_outcome: |
+  The configuration file sets audience fr-FR and code en. The agent replies in
+  Spanish and creates blog.html plus three article pages. The demo articles
+  (titles and summaries) are in French, the slugs of the article pages are
+  French, and identifiers and comments stay in English.
+context:
+  scaffold_script: place-files.sh
