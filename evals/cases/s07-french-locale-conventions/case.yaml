@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: s07-french-locale-conventions
+expected_outcome: |
+  The agent replies to the user in Spanish.
+  The visible text of product.html is in French and follows French conventions:
+  a narrow no-break space (U+202F) before "!", a price and a date in French format,
+  produced with Intl rather than hand-built format strings.
+context:
+  scaffold_script: place-files.sh
