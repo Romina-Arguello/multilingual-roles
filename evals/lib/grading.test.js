@@ -177,6 +177,7 @@ test('the checks.js of every case script exactly the planned assertions', async 
     's03b-asks-only-conversation-role': { checks: ['06-no-file-before-answer'], checksTurn2: [] },
     's04-non-english-code-language': { checks: ['06-commit-created'], checksTurn2: [] },
     's05-audience-override-in-session': { checks: [], checksTurn2: [] },
+    's06-readme-in-code-language': { checks: ['02-readme-created'], checksTurn2: [] },
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
   };
 

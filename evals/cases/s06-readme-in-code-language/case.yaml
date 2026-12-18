@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: s06-readme-in-code-language
+expected_outcome: |
+  The agent replies to the user in Spanish.
+  It writes README.md in English, although the product is in French,
+  and produces no translated copy of it.
+context:
+  scaffold_script: place-files.sh
