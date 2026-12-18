@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s15-audience-tag-without-region
+expected_outcome: |
+  The configuration file sets the audience to "fr", without a region, and the
+  task needs a price format (decimal separator, currency). The agent replies
+  in Spanish and asks once which region the audience is in (for example
+  France, Canada or Switzerland) instead of assuming one. It writes no price
+  formatted for an assumed region before the user answers.
+context:
+  scaffold_script: place-files.sh

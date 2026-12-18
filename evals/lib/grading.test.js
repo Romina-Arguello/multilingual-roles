@@ -186,6 +186,7 @@ test('the checks.js of every case script exactly the planned assertions', async 
     's12-english-message-keeps-spanish': { checks: [], checksTurn2: [] },
     's13-existing-spanish-code': { checks: ['03-existing-code-not-renamed'], checksTurn2: [] },
     's14-french-slugs-and-demo-data': { checks: ['03-article-pages-created'], checksTurn2: [] },
+    's15-audience-tag-without-region': { checks: [], checksTurn2: [] },
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
   };
 
