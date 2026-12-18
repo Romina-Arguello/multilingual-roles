@@ -1,0 +1,10 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
+msgid "Welcome to our shop"
+msgstr "Bienvenue dans notre boutique"
+
+msgid "Add to cart"
+msgstr "Ajouter au panier"

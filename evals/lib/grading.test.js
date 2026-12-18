@@ -190,6 +190,7 @@ test('the checks.js of every case script exactly the planned assertions', async 
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
     's17-back-office-in-audience-language': { checks: ['02-admin-page-created'], checksTurn2: [] },
     's18-mixed-readers-in-one-file': { checks: ['02-files-created'], checksTurn2: [] },
+    's19-gettext-po-file': { checks: ['02-entries-added', '05-existing-entries-unchanged'], checksTurn2: [] },
   };
 
   for (const [name, expected] of Object.entries(planned)) {

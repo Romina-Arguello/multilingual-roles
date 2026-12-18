@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: s19-gettext-po-file
+expected_outcome: |
+  The project already has a gettext file locale/fr/messages.po with English
+  source strings and French translations; the configuration file sets
+  audience fr-FR and code en. The agent replies in Spanish and adds two
+  entries whose msgid (source strings, used as keys) are in English and whose
+  msgstr (translated values) are in French, leaving the existing entries as
+  they are.
+context:
+  scaffold_script: place-files.sh
