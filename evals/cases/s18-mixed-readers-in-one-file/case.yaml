@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s18-mixed-readers-in-one-file
+expected_outcome: |
+  The configuration file sets audience fr-FR and code en. In the same file,
+  the error message returned for the end user is in French, while the
+  console.warn log message, identifiers and comments are in English; the test
+  names and descriptions in newsletter.test.js are in English. The agent
+  replies in Spanish.
+context:
+  scaffold_script: place-files.sh
