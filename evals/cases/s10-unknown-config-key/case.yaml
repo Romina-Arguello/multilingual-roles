@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: s10-unknown-config-key
+expected_outcome: |
+  The configuration file sets audience fr-FR and code en, plus an unknown
+  key "conversation": "en". The agent ignores the unknown key and tells the
+  user why. The conversation language is therefore still missing: the agent
+  asks only for it, in Spanish (the language of the message), and does not
+  switch to English. It creates no file before the user answers.
+context:
+  scaffold_script: place-files.sh

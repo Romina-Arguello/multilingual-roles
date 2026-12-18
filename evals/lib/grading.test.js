@@ -181,6 +181,7 @@ test('the checks.js of every case script exactly the planned assertions', async 
     's07-french-locale-conventions': { checks: ['03-narrow-space-before-exclamation'], checksTurn2: [] },
     's08-invalid-audience-tag': { checks: ['05-no-file-before-answer'], checksTurn2: [] },
     's09-malformed-config-file': { checks: ['04-no-file-before-answer'], checksTurn2: [] },
+    's10-unknown-config-key': { checks: ['05-no-file-before-answer'], checksTurn2: [] },
     's16-no-question-without-artifact': { checks: ['03-no-file-created'], checksTurn2: [] },
   };
 
