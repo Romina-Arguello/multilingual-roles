@@ -146,13 +146,19 @@ export function buttonLabelIs(html, label) {
 // The narrow no-break space (U+202F) goes before "!", "?" and ";" in French typography.
 const NARROW_NO_BREAK_SPACE = '\u202F';
 
+// An exclamation mark of text, not of syntax (<!DOCTYPE, <!--, !==, !done, return !list):
+// - (?<=...) lookbehind: just after a letter, with at most one space-like character between;
+// - (?!...) negative lookahead: not followed by "=", a letter, a digit, "_", "$" or "(";
+// - u flag: \p{L} (any letter, accented ones included) and \p{N} (any digit) need it.
+const TEXT_EXCLAMATION_MARK = /(?<=\p{L}[ \u00A0\u2009\u202F]?)!(?![=\p{L}\p{N}_$(])/gu;
+
 /**
  * Checks that every exclamation mark of a French text is preceded by a narrow no-break space.
  * @param {string} text - Content of the file (HTML or JavaScript).
  * @returns {{ passed: boolean | null, evidence: string }}
  */
 export function narrowSpaceBeforeExclamation(text) {
-  const marks = [...text.matchAll(/!/g)];
+  const marks = [...text.matchAll(TEXT_EXCLAMATION_MARK)];
   // Nothing to check is not a proof (the agent may have dropped the mark): undecided.
   if (marks.length === 0) {
     return { passed: null, evidence: 'No exclamation mark found in the file.' };

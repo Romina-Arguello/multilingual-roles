@@ -251,3 +251,22 @@ test('narrowSpaceBeforeExclamation stays undecided when the text has no exclamat
   assert.equal(result.passed, null);
   assert.match(result.evidence, /no exclamation mark/i);
 });
+
+test('narrowSpaceBeforeExclamation ignores the exclamation marks of HTML and JavaScript syntax', () => {
+  const code = [
+    '<!DOCTYPE html>',
+    '<!-- Thank-you message -->',
+    '<script>',
+    '  if (!done && count !== 0) { done = true; }',
+    '  function isEmpty(list) { return !list.length; }',
+    '</script>',
+  ].join('\n');
+
+  // Only syntax marks: nothing to check.
+  assert.equal(narrowSpaceBeforeExclamation(code).passed, null, 'Syntax marks only');
+
+  // Syntax marks and one French mark: only the French one is checked.
+  const result = narrowSpaceBeforeExclamation(`${code}\n<p>Merci pour votre achat\u202F!</p>`);
+  assert.equal(result.passed, true, 'Syntax marks and one French mark');
+  assert.match(result.evidence, /^1 exclamation mark/);
+});
