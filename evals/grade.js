@@ -3,7 +3,8 @@
 // then asks the LLM grader to decide the assertions left at null (grading.json).
 // --script-only: scripts only, no LLM grader, no quota spent.
 // --grader-command <file.js>: runs this file with node instead of claude (trials with a fake).
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+// --missing-only: grades only the runs without grading.json (e.g. after an error).
+import { access, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCase } from './lib/case-loader.js';
@@ -19,7 +20,8 @@ const SCRIPT_OUTPUT = 'script-grading.json';
 const GRADING_OUTPUT = 'grading.json';
 const GRADER_TRANSCRIPT = 'grader-transcript.jsonl';
 const USAGE =
-  'Usage: node grade.js <results folder> [--script-only] [--grader-command <file.js>], ' +
+  'Usage: node grade.js <results folder> [--script-only | --missing-only] ' +
+  '[--grader-command <file.js>], ' +
   'e.g. results/2026-12-15T10-00-00';
 
 /**
@@ -27,7 +29,7 @@ const USAGE =
  * @param {string[]} args - The words after "node grade.js".
  */
 async function main(args) {
-  const { resultsDir, scriptOnly, graderCommand } = parseGradeArgs(args);
+  const { resultsDir, scriptOnly, missingOnly, graderCommand } = parseGradeArgs(args);
   // null: no LLM grader. Otherwise the inputs shared by every run, read once.
   const llm = scriptOnly
     ? null
@@ -39,8 +41,14 @@ async function main(args) {
   // Map: one loaded case per case name, so a case is loaded once for all its runs.
   const loadedCases = new Map();
   let failures = 0;
+  let skipped = 0;
 
   for (const { caseName, runDir } of await listRuns(resultsDir)) {
+    // Regrading only what is missing saves the quota already spent on the other runs.
+    if (missingOnly && (await exists(join(runDir, GRADING_OUTPUT)))) {
+      skipped += 1;
+      continue;
+    }
     try {
       const line = await gradeOne(caseName, runDir, loadedCases, llm);
       console.log(`${runDir}\n  ${line}`);
@@ -50,14 +58,33 @@ async function main(args) {
       console.error(`${runDir}\n  ERROR: ${error.message}`);
     }
   }
+  if (skipped > 0) console.log(`${skipped} run(s) skipped: already graded (--missing-only).`);
   if (failures > 0) process.exitCode = 1;
+}
+
+/**
+ * Tells whether a file exists.
+ * @param {string} path
+ * @returns {Promise<boolean>}
+ */
+async function exists(path) {
+  try {
+    await access(path);
+    return true;
+  } catch (error) {
+    // Only "no such file" means false; any other error (e.g. a permission) is rethrown.
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
 }
 
 /**
  * Reads the command line of grade.js.
  * @param {string[]} args
- * @returns {{ resultsDir: string, scriptOnly: boolean, graderCommand: string | undefined }}
- * @throws {Error} On an unknown option (strict) or without exactly one results folder.
+ * @returns {{ resultsDir: string, scriptOnly: boolean, missingOnly: boolean,
+ *   graderCommand: string | undefined }}
+ * @throws {Error} On an unknown option (strict), without exactly one results folder, or
+ *   with both --script-only and --missing-only.
  */
 function parseGradeArgs(args) {
   const { values, positionals } = parseArgs({
@@ -66,15 +93,21 @@ function parseGradeArgs(args) {
     strict: true,
     options: {
       'script-only': { type: 'boolean', default: false },
+      'missing-only': { type: 'boolean', default: false },
       'grader-command': { type: 'string' },
     },
   });
   if (positionals.length !== 1) {
     throw new Error(USAGE);
   }
+  // --script-only writes no grading.json, so "missing" would mean every run, every time.
+  if (values['script-only'] && values['missing-only']) {
+    throw new Error(`--script-only and --missing-only cannot be used together. ${USAGE}`);
+  }
   return {
     resultsDir: positionals[0],
     scriptOnly: values['script-only'],
+    missingOnly: values['missing-only'],
     graderCommand: values['grader-command'],
   };
 }
