@@ -4,6 +4,9 @@
   "private": true,
   "description": "Eval runner for the multilingual-roles skill",
   "type": "module",
+  "scripts": {
+    "test": "node --test \"lib/**/*.test.js\""
+  },
   "engines": {
     "node": ">=24"
   }
