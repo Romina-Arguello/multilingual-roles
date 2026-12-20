@@ -63,8 +63,9 @@ export async function runGrader(
  *   scriptResults: from gradeRun; specExcerpts: from excerptsFromRefs;
  *   prompt: the grader instructions (grader/instructions.md).
  * @param {{ command?: string, commandArgs?: string[] }} [launcher] - As in runGrader.
- * @returns {Promise<{ grading: object, events: object[] }>} grading: the content of
- *   grading.json; events: the stream-json output of the grader, to save for audit and cost.
+ * @returns {Promise<{ grading: object, events: object[], warnings: string[] }>} grading:
+ *   the content of grading.json; events: the stream-json output of the grader, to save for
+ *   audit and cost; warnings: what was dropped from the reply (see parseGraderReply).
  * @throws {Error} If the grader fails or if its reply is malformed (see parseGraderReply).
  *   For a malformed reply, the error has an events property: the grader's stream-json output.
  */
@@ -75,7 +76,11 @@ export async function gradeWithLlm(
   const toGrade = scriptResults.filter((result) => result.passed === null);
   // Guard clause: nothing left to decide, so no grader and no quota spent.
   if (toGrade.length === 0) {
-    return { grading: mergeGrading({ scriptResults, reply: { verdicts: [] } }), events: [] };
+    return {
+      grading: mergeGrading({ scriptResults, reply: { verdicts: [] } }),
+      events: [],
+      warnings: [],
+    };
   }
   const graderDir = await prepareGraderFolder({
     loadedCase,
@@ -94,7 +99,7 @@ export async function gradeWithLlm(
       error.events = events;
       throw error;
     }
-    return { grading: mergeGrading({ scriptResults, reply }), events };
+    return { grading: mergeGrading({ scriptResults, reply }), events, warnings: reply.warnings };
   } finally {
     // finally: deleted even when the grader fails or its reply is malformed.
     // maxRetries: on Windows a folder can stay locked a few ms after a process ends.

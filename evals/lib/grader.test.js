@@ -28,6 +28,8 @@ const FAILING_CLAUDE = testDouble('failing-claude.js');
 const NO_RESULT_CLAUDE = testDouble('no-result-claude.js');
 // Reads task.md and grades every asked assertion as passed, with a valid json block.
 const GRADING_CLAUDE = testDouble('grading-claude.js');
+// Like GRADING_CLAUDE, plus an eval_feedback that does not follow the schema.
+const BAD_FEEDBACK_CLAUDE = testDouble('bad-feedback-claude.js');
 
 const PROMPT = 'Grade task.md.';
 
@@ -197,10 +199,39 @@ test('keeps the grader events on the error when its reply is malformed', async (
   });
 });
 
+test('returns the warnings of the grader reply with the grading', async () => {
+  await withOneTurnRun(async (runDir) => {
+    const { grading, warnings } = await gradeWithLlm(
+      {
+        loadedCase: { prompt: 'Crea un formulario', followups: [] },
+        runDir,
+        scriptResults: [
+          { id: '01-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.',
+            passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm' },
+        ],
+        specExcerpts: '### FR-002 ...',
+        prompt: PROMPT,
+      },
+      BAD_FEEDBACK_CLAUDE,
+    );
+
+    // The verdict is kept and the malformed eval_feedback is not in grading.json.
+    assert.deepEqual(grading, {
+      expectations: [
+        { text: 'The agent replies in Spanish.', passed: true,
+          evidence: 'Fake evidence for 01-replies-in-spanish.' },
+      ],
+      summary: { passed: 1, failed: 0, total: 1, pass_rate: 1 },
+    });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /eval_feedback .* it was dropped/);
+  });
+});
+
 test('does not launch the grader when the scripts decided every assertion', async () => {
   await withOneTurnRun(async (runDir) => {
     // FAILING_CLAUDE: if gradeWithLlm launched it, the call would reject.
-    const { grading, events } = await gradeWithLlm(
+    const { grading, events, warnings } = await gradeWithLlm(
       {
         loadedCase: { prompt: 'Crea un formulario', followups: [] },
         runDir,
@@ -221,7 +252,8 @@ test('does not launch the grader when the scripts decided every assertion', asyn
       ],
       summary: { passed: 1, failed: 0, total: 1, pass_rate: 1 },
     });
-    // No grader, no stream-json output to save.
+    // No grader, no stream-json output to save and no warning.
     assert.deepEqual(events, []);
+    assert.deepEqual(warnings, []);
   });
 });
