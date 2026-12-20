@@ -2,13 +2,17 @@
 
 // The content between ```json and the next closing fence (lazy: stops at the first one).
 const JSON_BLOCK = /```json\s*([\s\S]*?)```/;
+const DROPPED_FEEDBACK_WARNING =
+  'The eval_feedback of the grader reply does not follow the schema ' +
+  '{ suggestions: [{ assertion, reason }], overall }: it was dropped.';
 
 /**
  * Extracts the verdicts of the grader from its reply.
  * @param {string} reply - The final text of the grader.
  * @param {{ id: string, turn: number }[]} toGrade - The assertions asked in task.md.
  * @returns {{ verdicts: { id: string, turn: number, passed: boolean, evidence: string }[],
- *   eval_feedback?: string }} The parsed json block.
+ *   eval_feedback?: object, warnings: string[] }} The parsed json block, plus the warnings
+ *   about what was dropped (empty when nothing was).
  * @throws {Error} If the reply has no ```json block, if the block is not valid JSON, or if
  *   a verdict is malformed, or if the verdicts do not match the asked assertions
  *   (missing, duplicate or unknown).
@@ -18,7 +22,22 @@ export function parseGraderReply(reply, toGrade) {
   // Validate at the boundary: after this, the rest of the code can trust the verdicts.
   assertWellFormed(parsed);
   assertMatchesAsked(parsed.verdicts, toGrade);
-  return parsed;
+  return dropMalformedFeedback(parsed);
+}
+
+/**
+ * Proportionate validation: eval_feedback is advisory and never changes the verdicts,
+ * so a malformed one is dropped with a warning instead of failing the whole run.
+ * @param {{ eval_feedback?: unknown }} parsed - A reply whose verdicts are already checked.
+ * @returns {object} The reply without a malformed eval_feedback, with its warnings.
+ */
+function dropMalformedFeedback(parsed) {
+  if (parsed.eval_feedback === undefined || isEvalFeedback(parsed.eval_feedback)) {
+    return { ...parsed, warnings: [] };
+  }
+  // Rest destructuring: every property except eval_feedback.
+  const { eval_feedback: _dropped, ...rest } = parsed;
+  return { ...rest, warnings: [DROPPED_FEEDBACK_WARNING] };
 }
 
 /**
@@ -45,7 +64,7 @@ function parseJsonBlock(reply) {
 /**
  * Checks the types of the grader's answer. passed is a strict boolean: the grader
  * decides what the script left undecided, so it may not answer null itself.
- * eval_feedback is optional, but must follow the skill-creator schema when present.
+ * eval_feedback is not checked here: see dropMalformedFeedback.
  * @param {unknown} parsed - The parsed json block.
  * @throws {Error} On the first malformed verdict.
  */
@@ -65,12 +84,6 @@ function assertWellFormed(parsed) {
     if (typeof evidence !== 'string' || evidence.trim() === '') {
       throw new Error(`The verdict for ${assertionKey(verdict)} has no evidence.`);
     }
-  }
-  if (parsed.eval_feedback !== undefined && !isEvalFeedback(parsed.eval_feedback)) {
-    throw new Error(
-      'The eval_feedback of the grader reply does not follow the schema: ' +
-        '{ suggestions: [{ assertion, reason }], overall }.',
-    );
   }
 }
 

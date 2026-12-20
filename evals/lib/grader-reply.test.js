@@ -43,6 +43,7 @@ test('reads the verdicts from the json block of the reply', () => {
       { id: '01-save-label', turn: 2, passed: false, evidence: 'The button reads "Save".' },
     ],
     eval_feedback: { suggestions: [], overall: 'Assertion 01 could also check the title.' },
+    warnings: [],
   });
 });
 
@@ -112,22 +113,26 @@ test('rejects malformed verdicts', () => {
   );
 });
 
-test('rejects an eval_feedback that does not follow the skill-creator schema', () => {
+test('drops an eval_feedback that does not follow the skill-creator schema, with a warning', () => {
   const replyWithFeedback = (eval_feedback) =>
     ['```json', JSON.stringify({ verdicts: [SPANISH, LABEL], eval_feedback }), '```'].join('\n');
-  const message = /The eval_feedback of the grader reply does not follow the schema/;
+  const malformed = [
+    // A plain text instead of { suggestions, overall }.
+    'Looks fine.',
+    // No overall note.
+    { suggestions: [] },
+    // A suggestion without its reason.
+    { suggestions: [{ assertion: 'The agent replies in Spanish.' }], overall: 'Ok.' },
+  ];
 
-  // A plain text instead of { suggestions, overall }.
-  assert.throws(() => parseGraderReply(replyWithFeedback('Looks fine.'), TO_GRADE), message);
-  // No overall note.
-  assert.throws(() => parseGraderReply(replyWithFeedback({ suggestions: [] }), TO_GRADE), message);
-  // A suggestion without its reason.
-  assert.throws(
-    () =>
-      parseGraderReply(
-        replyWithFeedback({ suggestions: [{ assertion: 'The agent replies in Spanish.' }], overall: 'Ok.' }),
-        TO_GRADE,
-      ),
-    message,
-  );
+  for (const eval_feedback of malformed) {
+    // The verdicts are kept: eval_feedback is advisory and never changes them.
+    assert.deepEqual(parseGraderReply(replyWithFeedback(eval_feedback), TO_GRADE), {
+      verdicts: [SPANISH, LABEL],
+      warnings: [
+        'The eval_feedback of the grader reply does not follow the schema ' +
+          '{ suggestions: [{ assertion, reason }], overall }: it was dropped.',
+      ],
+    });
+  }
 });
