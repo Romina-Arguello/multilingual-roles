@@ -3,7 +3,7 @@
 // then asks the LLM grader to decide the assertions left at null (grading.json).
 // --script-only: scripts only, no LLM grader, no quota spent.
 // --grader-command <file.js>: runs this file with node instead of claude (trials with a fake).
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCase } from './lib/case-loader.js';
@@ -132,15 +132,39 @@ async function gradeOne(caseName, runDir, loadedCases, llm) {
   const scriptLine = summarizeScript(scriptResults);
   if (llm === null) return scriptLine;
 
-  const { grading, events } = await gradeWithLlm(
-    { loadedCase, runDir, scriptResults, specExcerpts, prompt: llm.prompt },
-    llm.launcher,
-  );
+  // A failed grading must not leave the files of an earlier one, which would be read
+  // as this run's result. force: no error when they do not exist.
+  await rm(join(runDir, GRADING_OUTPUT), { force: true });
+  await rm(join(runDir, GRADER_TRANSCRIPT), { force: true });
+  let graded;
+  try {
+    graded = await gradeWithLlm(
+      { loadedCase, runDir, scriptResults, specExcerpts, prompt: llm.prompt },
+      llm.launcher,
+    );
+  } catch (error) {
+    // A malformed reply carries the grader's events: save them before failing the run,
+    // so the reply that spent quota can still be read.
+    if (error.events !== undefined) await writeTranscript(runDir, error.events);
+    throw error;
+  }
+  const { grading, events, warnings } = graded;
   await writeJson(join(runDir, GRADING_OUTPUT), grading);
-  // JSON Lines, like the turn-N.jsonl files; empty when no grader was needed.
-  await writeFile(join(runDir, GRADER_TRANSCRIPT), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  await writeTranscript(runDir, events);
   const { passed, total, pass_rate: passRate } = grading.summary;
-  return `${scriptLine}\n  final: ${passed}/${total} passed (pass rate ${passRate})`;
+  // One line per warning, under the result of the run.
+  const warningLines = warnings.map((warning) => `\n  warning: ${warning}`).join('');
+  return `${scriptLine}\n  final: ${passed}/${total} passed (pass rate ${passRate})${warningLines}`;
+}
+
+/**
+ * Saves the stream-json output of the grader, for audit and cost.
+ * @param {string} runDir
+ * @param {object[]} events - Empty when no grader was needed.
+ */
+async function writeTranscript(runDir, events) {
+  // JSON Lines, like the turn-N.jsonl files.
+  await writeFile(join(runDir, GRADER_TRANSCRIPT), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
 }
 
 /**
