@@ -169,6 +169,34 @@ test('deletes the grader folder after grading', async () => {
   });
 });
 
+test('keeps the grader events on the error when its reply is malformed', async () => {
+  await withOneTurnRun(async (runDir) => {
+    // FAKE_CLAUDE replies "Fake reply.": no json block, so the reply is malformed.
+    await assert.rejects(
+      gradeWithLlm(
+        {
+          loadedCase: { prompt: 'Crea un formulario', followups: [] },
+          runDir,
+          scriptResults: [
+            { id: '01-replies-in-spanish', turn: 1, text: 'The agent replies in Spanish.',
+              passed: null, evidence: 'No script: left to the LLM grader.', source: 'llm' },
+          ],
+          specExcerpts: '### FR-002 ...',
+          prompt: PROMPT,
+        },
+        FAKE_CLAUDE,
+      ),
+      (error) => {
+        assert.match(error.message, /The grader reply has no ```json block/);
+        // The events let grade.js save the grader transcript, so the reply is not lost.
+        const result = error.events.find((event) => event.type === 'result');
+        assert.equal(result.result, 'Fake reply.');
+        return true;
+      },
+    );
+  });
+});
+
 test('does not launch the grader when the scripts decided every assertion', async () => {
   await withOneTurnRun(async (runDir) => {
     // FAILING_CLAUDE: if gradeWithLlm launched it, the call would reject.

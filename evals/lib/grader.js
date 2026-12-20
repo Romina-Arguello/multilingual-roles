@@ -66,6 +66,7 @@ export async function runGrader(
  * @returns {Promise<{ grading: object, events: object[] }>} grading: the content of
  *   grading.json; events: the stream-json output of the grader, to save for audit and cost.
  * @throws {Error} If the grader fails or if its reply is malformed (see parseGraderReply).
+ *   For a malformed reply, the error has an events property: the grader's stream-json output.
  */
 export async function gradeWithLlm(
   { loadedCase, runDir, scriptResults, specExcerpts, prompt },
@@ -84,7 +85,15 @@ export async function gradeWithLlm(
   });
   try {
     const { text, events } = await runGrader({ graderDir, prompt }, launcher);
-    const reply = parseGraderReply(text, toGrade);
+    let reply;
+    try {
+      reply = parseGraderReply(text, toGrade);
+    } catch (error) {
+      // The grader ran and spent quota: its events go with the error, so the caller can
+      // still save its reply for audit.
+      error.events = events;
+      throw error;
+    }
     return { grading: mergeGrading({ scriptResults, reply }), events };
   } finally {
     // finally: deleted even when the grader fails or its reply is malformed.
